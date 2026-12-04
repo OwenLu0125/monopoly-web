@@ -119,6 +119,8 @@ export interface TradeOffer {
   requestMoney: number
   offerProperties: number[]
   requestProperties: number[]
+  offerJailCard?: boolean
+  requestJailCard?: boolean
 }
 
 export type Pending =
@@ -207,7 +209,7 @@ export type Action =
   | { type: 'RAISE_FUNDS' }
   | { type: 'PROPOSE_TRADE'; offer: TradeOffer }
   | { type: 'ACCEPT_TRADE' }
-  | { type: 'REJECT_TRADE' }
+  | { type: 'REJECT_TRADE'; reason?: string }
   | { type: 'CANCEL_TRADE' }
 
 export interface NewGamePlayer {

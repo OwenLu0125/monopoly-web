@@ -9,6 +9,7 @@ import {
   spaceAt,
   unmortgageCost,
 } from './board'
+import { formatMoney } from './format'
 import type {
   ColorGroup,
   GameState,
@@ -323,6 +324,27 @@ function groupBlockedByBuildings(state: GameState, spaceId: number): boolean {
   return colorHasBuildings(state, space.color)
 }
 
+
+export function tradeBundle(money: number, properties: number[], jailCard = false): string {
+  const parts = [
+    ...properties.map((id) => `「${spaceAt(id).name}」`),
+    money > 0 ? formatMoney(money) : null,
+    jailCard ? '免獄卡' : null,
+  ].filter((part): part is string => Boolean(part))
+  return parts.length ? parts.join('、') : '無'
+}
+
+export function describeTradeSwap(state: GameState, offer: TradeOffer): { given: string; received: string; sentence: string } {
+  const from = playerById(state, offer.fromId)
+  const to = playerById(state, offer.toId)
+  const given = tradeBundle(offer.offerMoney, offer.offerProperties, offer.offerJailCard)
+  const received = tradeBundle(offer.requestMoney, offer.requestProperties, offer.requestJailCard)
+  const sentence = given === '無' ? `${from.name} 向 ${to.name} 取得 ${received}`
+    : received === '無' ? `${from.name} 把 ${given} 給了 ${to.name}`
+    : `${from.name} 以 ${given} 換得 ${received}`
+  return { given, received, sentence }
+}
+
 export function evaluateTrade(state: GameState, offer: TradeOffer): { ok: true } | { ok: false; reason: string } {
   if (offer.fromId === offer.toId) return { ok: false, reason: '不能和自己交易' }
   const from = state.players.find((player) => player.id === offer.fromId)
@@ -336,10 +358,14 @@ export function evaluateTrade(state: GameState, offer: TradeOffer): { ok: true }
     offer.offerMoney === 0 &&
     offer.requestMoney === 0 &&
     offer.offerProperties.length === 0 &&
-    offer.requestProperties.length === 0
+    offer.requestProperties.length === 0 &&
+    !offer.offerJailCard &&
+    !offer.requestJailCard
   ) {
     return { ok: false, reason: '交易內容是空的' }
   }
+  if (offer.offerJailCard && from.jailCards.length === 0) return { ok: false, reason: '你沒有免獄卡可以交易' }
+  if (offer.requestJailCard && to.jailCards.length === 0) return { ok: false, reason: '對方沒有免獄卡' }
   const seen = new Set<number>()
   for (const id of [...offer.offerProperties, ...offer.requestProperties]) {
     if (seen.has(id)) return { ok: false, reason: '同一塊地產不能交易兩次' }

@@ -97,17 +97,23 @@ function rollAction(state: GameState, player: Player): Action {
   return { type: 'ROLL' }
 }
 
-function acceptsTrade(state: GameState, offer: TradeOffer): boolean {
-  if (!evaluateTrade(state, offer).ok) return false
+const JAIL_CARD_VALUE = 80
+
+export function decideAiTrade(state: GameState, offer: TradeOffer): { accept: boolean; reason: string } {
+  const verdict = evaluateTrade(state, offer)
+  if (!verdict.ok) return { accept: false, reason: verdict.reason }
   const target = playerById(state, offer.toId)
   let delta = offer.offerMoney - offer.requestMoney
   for (const id of offer.offerProperties) delta += strategicValue(state, id, target.id)
   for (const id of offer.requestProperties) delta -= Math.round(strategicValue(state, id, target.id) * 1.15)
+  if (offer.offerJailCard) delta += JAIL_CARD_VALUE
+  if (offer.requestJailCard) delta -= Math.round(JAIL_CARD_VALUE * 1.15)
   const completes = offer.offerProperties.some((id) => wouldComplete(state, target.id, id))
   const cashAfter = target.money + offer.offerMoney - offer.requestMoney
-  if (cashAfter < 50) return false
-  if (completes && delta >= 0) return true
-  return delta >= 60
+  if (cashAfter < 50) return { accept: false, reason: '成交後現金過少' }
+  if (completes && delta >= 0) return { accept: true, reason: '這筆交易能幫我集齊同色' }
+  if (delta >= 60) return { accept: true, reason: '這筆交易划算' }
+  return { accept: false, reason: '這筆交易對我不划算' }
 }
 
 export function nextAiAction(state: GameState): Action | null {
@@ -137,7 +143,8 @@ export function nextAiAction(state: GameState): Action | null {
   if (pending?.type === 'trade') {
     const target = playerById(state, pending.offer.toId)
     if (!target.isAI) return null
-    return acceptsTrade(state, pending.offer) ? { type: 'ACCEPT_TRADE' } : { type: 'REJECT_TRADE' }
+    const decision = decideAiTrade(state, pending.offer)
+    return decision.accept ? { type: 'ACCEPT_TRADE' } : { type: 'REJECT_TRADE', reason: decision.reason }
   }
   if (pending?.type === 'buy') {
     const player = playerById(state, pending.playerId)

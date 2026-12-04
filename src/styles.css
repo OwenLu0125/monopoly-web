@@ -984,3 +984,7 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .buildings-pop, .tile-feedback .balance-pop { animation: none; }
 }
+
+.trade-jail { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 10px 0 4px; }
+.trade-check { display: flex !important; flex-direction: row; align-items: center; gap: 8px; font-size: .9rem; }
+.trade-check input { width: auto; margin: 0; }
