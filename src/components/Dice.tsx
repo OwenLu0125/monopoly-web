@@ -7,23 +7,22 @@ const PIPS: Record<number, Array<[number, number]>> = {
   6: [[0, 0], [1, 0], [2, 0], [0, 2], [1, 2], [2, 2]],
 }
 
-export function Die({ value }: { value: number | null }) {
-  const pips = value ? PIPS[value] ?? [] : []
+function Die({ value }: { value: number | null }) {
+  const faces = value ? [value, 7 - value, ...[1, 2, 3, 4, 5, 6].filter((n) => n !== value && n !== 7 - value)] : [2, 5, 1, 6, 3, 4]
   return (
-    <div className={`die ${value ? 'die-live' : 'die-ready'}`} role="img" aria-label={value ? `${value} 點` : '尚未擲骰'}>
-      {!value && <span className="die-engraving" aria-hidden="true">◇</span>}
-      {pips.map(([row, column]) => (
-        <span key={`${row}-${column}`} style={{ gridRow: row + 1, gridColumn: column + 1 }} />
+    <div className="die" role="img" aria-label={value ? `${value} 點` : '尚未擲骰'}>
+      {faces.map((face, index) => (
+        <span className={`die-face face-${index}`} key={face} aria-hidden="true">
+          {!value && index === 0 ? <i className="die-inlay" /> : (PIPS[face] ?? []).map(([row, column]) => <i key={`${row}-${column}`} style={{ gridRow: row + 1, gridColumn: column + 1 }} />)}
+        </span>
       ))}
     </div>
   )
 }
 
-export function Dice({ dice, stamp }: { dice: [number, number] | null; stamp: number }) {
-  return (
-    <div className="dice-row" key={stamp}>
-      <Die value={dice?.[0] ?? null} />
-      <Die value={dice?.[1] ?? null} />
-    </div>
-  )
+export function Dice({ dice, rolling }: { dice: [number, number] | null; rolling: boolean }) {
+  return <div className={`dice-row ${rolling ? 'is-rolling' : ''}`}>
+    <Die value={dice?.[0] ?? null} />
+    <Die value={dice?.[1] ?? null} />
+  </div>
 }
