@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { CityArt, Piece } from './Artwork'
 import { HatMark } from './HatMark'
+import { Modal } from './Modal'
 import { peekSave } from '../game/storage'
 import { TOKEN_IDS, TOKEN_META } from '../game/tokens'
 import type { NewGameConfig, TokenId } from '../game/types'
@@ -20,7 +22,7 @@ function freshDraft(count: number): Draft[] {
   }))
 }
 
-export function Setup({ onStart, onContinue }: { onStart: (config: NewGameConfig) => void; onContinue: () => void }) {
+export function Setup({ onStart, onContinue, soundControl }: { soundControl: ReactNode; onStart: (config: NewGameConfig) => void; onContinue: () => void }) {
   const save = peekSave()
   const [count, setCount] = useState(2)
   const [players, setPlayers] = useState<Draft[]>(() => freshDraft(2))
@@ -46,11 +48,12 @@ export function Setup({ onStart, onContinue }: { onStart: (config: NewGameConfig
     <main className="setup-screen">
       <section className="setup-card">
         <div className="setup-intro">
+          <CityArt />
           <div className="setup-emblem" aria-hidden="true">
             <span className="crest"><HatMark /></span>
           </div>
-          <p className="eyebrow">熱座 · 2 到 4 人 · 可加入電腦</p>
-          <h1>經典大富翁</h1>
+          <h1><span>經典</span>大富翁</h1>
+          <p className="eyebrow">2 到 4 人同桌對戰</p>
           <p className="lede">在同一台裝置上輪流擲骰、買地、蓋房。規則依經典 40 格棋盤，棋局存在這台瀏覽器。</p>
         </div>
         <div className="setup-form">
@@ -59,7 +62,7 @@ export function Setup({ onStart, onContinue }: { onStart: (config: NewGameConfig
               繼續上次的棋局 · {save.names} · 第 {save.turn} 回合
             </button>
           )}
-          <h2>玩家設定</h2>
+          <div className="setup-heading"><h2>玩家設定</h2>{soundControl}</div>
           <div className="count-row" role="group" aria-label="玩家人數">
             {[2, 3, 4].map((value) => (
               <button key={value} type="button" className={value === count ? 'is-on' : ''} aria-pressed={value === count} onClick={() => setCountAndPlayers(value)}>
@@ -92,12 +95,11 @@ export function Setup({ onStart, onContinue }: { onStart: (config: NewGameConfig
                         type="button"
                         disabled={taken}
                         className={player.token === token ? 'is-on' : ''}
-                        style={{ background: TOKEN_META[token].color }}
                         onClick={() => setPlayers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, token } : item))}
                         aria-label={TOKEN_META[token].label}
                         aria-pressed={player.token === token}
                       >
-                        {TOKEN_META[token].emoji}
+                        <Piece token={token} />
                       </button>
                     )
                   })}
@@ -125,13 +127,11 @@ export function Setup({ onStart, onContinue }: { onStart: (config: NewGameConfig
 
 function RulesInline({ onClose }: { onClose: () => void }) {
   return (
-    <div className="modal-back" role="presentation" onClick={onClose}>
-      <div className="modal" role="dialog" aria-labelledby="setup-rules" onClick={(event) => event.stopPropagation()}>
-        <h2 id="setup-rules">開局前知道這些就夠了</h2>
-        <p>每人 $1,500，從起點出發。走到無主地可以買，不買就拍賣。集齊同色可以蓋房，租金會變高。付不出錢就破產，最後留下的人獲勝。</p>
-        <p>輪到人類玩家時，把裝置交給那一位。電腦玩家會自己擲骰、買地和蓋房。</p>
-        <button type="button" className="btn" onClick={onClose}>好</button>
-      </div>
-    </div>
+    <Modal titleId="setup-rules" onClose={onClose}>
+      <h2 id="setup-rules">開局前知道這些就夠了</h2>
+      <p>每人 $1,500，從起點出發。走到無主地可以買，不買就拍賣。集齊同色可以蓋房，租金會變高。付不出錢就破產，最後留下的人獲勝。</p>
+      <p>輪到人類玩家時，把裝置交給那一位。電腦玩家會自己擲骰、買地和蓋房。</p>
+      <button type="button" className="btn" onClick={onClose}>好</button>
+    </Modal>
   )
 }

@@ -5,10 +5,22 @@ import { Setup } from './components/Setup'
 import { Sidebar } from './components/Sidebar'
 import { loadGame } from './game/storage'
 import { TOKEN_META } from './game/tokens'
+import { Emblem, Piece } from './components/Artwork'
+import { useSound } from './hooks/sound'
+import { useCelebrations } from './hooks/feedback'
 import { useGame } from './hooks/useGame'
 
+function SoundButton({ muted, toggle }: { muted: boolean; toggle: () => void }) {
+  return <button type="button" className="btn ghost sound-button" aria-pressed={muted} onClick={toggle}>
+    <Emblem name={muted ? 'mute' : 'sound'} />{muted ? '靜音' : '音效'}
+  </button>
+}
+
 export function App() {
-  const { game, positions, animating, savedAt, dispatch, start, resume, abandon } = useGame()
+  const { game, positions, animating, rolling, roll, savedAt, dispatch, start, resume, abandon } = useGame()
+  const { isMuted, toggleSound } = useSound()
+  const celebration = useCelebrations(game, animating)
+  const soundControl = <SoundButton muted={isMuted} toggle={toggleSound} />
   const [rules, setRules] = useState(false)
   const [trade, setTrade] = useState(false)
   const [deed, setDeed] = useState<number | null>(null)
@@ -21,6 +33,7 @@ export function App() {
   if (!game) {
     return (
       <Setup
+        soundControl={soundControl}
         onStart={start}
         onContinue={() => {
           const saved = loadGame()
@@ -42,17 +55,18 @@ export function App() {
         </div>
         {current && game.phase !== 'gameOver' && (
           <span className="turn-pill" style={{ borderColor: TOKEN_META[current.token].color }}>
-            {TOKEN_META[current.token].emoji} {current.isAI ? `${current.name} 的電腦回合` : `請 ${current.name} 操作`}
+            <Piece token={current.token} /> {current.isAI ? `${current.name} 的電腦回合` : `請 ${current.name} 操作`}
           </span>
         )}
         <div className="action-row">
+          {soundControl}
           <button type="button" className="btn ghost" onClick={() => setRules(true)}>規則</button>
           <button type="button" className="btn ghost" onClick={() => setConfirmNew(true)}>新遊戲</button>
         </div>
       </header>
       <div className="layout">
         <div className="board-column">
-          <BoardView game={game} positions={positions} animating={animating} onAction={dispatch} onSelect={setDeed} />
+          <BoardView game={game} positions={positions} animating={animating} rolling={rolling} roll={roll} celebration={celebration} onAction={dispatch} onSelect={setDeed} />
         </div>
         <Sidebar
           game={game}
@@ -75,9 +89,10 @@ export function App() {
           }}
         />
       )}
-      {game.phase === 'gameOver' && (
+      {game.phase === 'gameOver' && !animating && (
         <GameOverDialog
           game={game}
+          celebration={celebration}
           onAgain={() => {
             setDeed(null)
             setTrade(false)

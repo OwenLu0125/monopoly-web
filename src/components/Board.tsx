@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { COLOR_META, isOwnable, spaceAt, spaceGrid } from '../game/board'
 import { incomeTaxAmounts } from '../game/logic'
 import { formatMoney } from '../game/format'
@@ -6,12 +6,16 @@ import { TOKEN_META } from '../game/tokens'
 import type { Action, GameState, Player, Space } from '../game/types'
 import { Dice } from './Dice'
 import { HatMark } from './HatMark'
+import { CityArt, Emblem, Piece } from './Artwork'
+import { Burst } from './Effects'
+import { reduceMotion } from '../hooks/feedback'
+import type { Celebration, readRoll } from '../hooks/feedback'
 
 const CORNERS = {
-  go: { icon: '←', label: '起點', detail: '領 $200' },
-  jail: { icon: '▥', label: '監獄', detail: '探監' },
-  freeParking: { icon: '', label: '免費停車', detail: '無獎金' },
-  goToJail: { icon: '↙', label: '進監獄', detail: '不領錢' },
+  go: { label: '起點', detail: '領 $200' },
+  jail: { label: '監獄', detail: '探監' },
+  freeParking: { label: '免費停車', detail: '無獎金' },
+  goToJail: { label: '進監獄', detail: '不領錢' },
 } as const
 
 function playersAt(game: GameState, positions: Record<string, number>, spaceId: number): Player[] {
@@ -22,13 +26,11 @@ function SpaceTile({
   space,
   game,
   positions,
-  animating,
   onSelect,
 }: {
   space: Space
   game: GameState
   positions: Record<string, number>
-  animating: boolean
   onSelect: (id: number) => void
 }) {
   const place = spaceGrid(space.id)
@@ -64,12 +66,13 @@ function SpaceTile({
       <div className="body">
         {corner ? (
           <>
-            <span className="corner-icon" aria-hidden="true">{corner.icon}</span>
+            <span className="corner-icon" aria-hidden="true"><Emblem name={space.kind} /></span>
             <strong>{corner.label}</strong>
             <span className="kicker">{corner.detail}</span>
           </>
         ) : (
           <>
+            <span className="tile-icon"><Emblem name={space.kind} /></span>
             <span className="space-name">{space.shortName}</span>
             {isOwnable(space) && !owner && <span className="space-price">{formatMoney(space.price)}</span>}
             {own && own.buildings > 0 && (
@@ -83,42 +86,99 @@ function SpaceTile({
       </div>
       {(place.side === 'bottom' || place.side === 'right') && bar}
       {owner && <span className="ownership-mark" style={{ color: TOKEN_META[owner.token].color }} aria-hidden="true" />}
-      {here.length > 0 && (
-        <span className="tokens" aria-hidden="true">
-          {here.map((player) => (
-            <span
-              key={player.id}
-              className={`token ${player.id === current?.id ? `token-live ${animating ? 'token-step' : ''}` : ''}`}
-              style={{ background: TOKEN_META[player.token].color }}
-              title={player.name}
-            >
-              {TOKEN_META[player.token].emoji}
-            </span>
-          ))}
-        </span>
-      )}
     </button>
   )
+}
+
+function BoardPiece({ player, position, slot, moving, active }: {
+  player: Player; position: number; slot: number; moving: boolean; active: boolean
+}) {
+  const anchor = useRef<HTMLSpanElement>(null)
+  const previous = useRef<{ x: number; y: number; position: number } | null>(null)
+  const place = spaceGrid(position)
+
+  useLayoutEffect(() => {
+    const node = anchor.current
+    if (!node) return
+    const rect = node.getBoundingClientRect()
+    const board = node.parentElement!.getBoundingClientRect()
+    const point = { x: rect.left - board.left, y: rect.top - board.top, position }
+    const from = previous.current
+    previous.current = point
+    if (!moving || !from || from.position === position || reduceMotion()) return
+    const dx = from.x - point.x
+    const dy = from.y - point.y
+    const neighboring = [1, 39].includes(Math.abs(from.position - position))
+    const arc = neighboring ? 9 : 20
+    const hop = node.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(1.16,.84)` },
+      { offset: .48, transform: `translate(${dx * .5}px, ${dy * .5 - arc}px) scale(.87,1.15)` },
+      { offset: .77, transform: 'translateY(1px) scale(1.18,.79)' },
+      { offset: .9, transform: 'translateY(-3px) scale(.95,1.06)' },
+      { transform: 'none' },
+    ], { duration: neighboring ? 101 : 150, easing: 'cubic-bezier(.25,.3,.45,1)' })
+    return () => hop.cancel()
+  }, [position, slot, moving])
+
+  return <span ref={anchor} className={`board-piece side-${place.side} ${active ? 'piece-active' : ''}`}
+    style={{ gridArea: `${place.gridRow} / ${place.gridColumn}`, marginInlineStart: `calc(${slot} * var(--piece-slot))` }}
+    data-position={position} title={player.name} aria-hidden="true">
+    <Piece token={player.token} />
+  </span>
+}
+
+function CardDraw({ card, onClose }: { card: NonNullable<GameState['lastCard']>; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const node = dialog.current
+    node?.showModal()
+    return () => node?.close()
+  }, [])
+  return <dialog ref={dialog} className="draw-dialog" aria-labelledby="draw-title"
+    onCancel={(event) => { event.preventDefault(); onClose() }}
+    onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <div className={`draw-card deck-${card.deck}`}>
+      <div className="draw-back" aria-hidden="true"><Emblem name={card.deck} /></div>
+      <div className="draw-face">
+        <Emblem name={card.deck} />
+        <h2 id="draw-title">{card.deck === 'chance' ? '機會' : '命運'}</h2>
+        <p>{card.text}</p>
+        <button className="btn" type="button" onClick={onClose}>收起</button>
+      </div>
+    </div>
+  </dialog>
 }
 
 export function BoardView({
   game,
   positions,
   animating,
+  rolling,
+  roll,
+  celebration,
   onAction,
   onSelect,
 }: {
   game: GameState
   positions: Record<string, number>
   animating: boolean
+  rolling: boolean
+  roll: ReturnType<typeof readRoll>
+  celebration: Celebration | null
   onAction: (action: Action) => void
   onSelect: (id: number) => void
 }) {
   const current = game.players[game.currentPlayerIndex]
   const humanTurn = Boolean(current && !current.isAI)
   const pending = game.pending
+  const mover = game.players.find(({ id }) => id === game.lastMove?.playerId)
   const [bid, setBid] = useState(10)
   const [cardHidden, setCardHidden] = useState(0)
+  const [revealedCard, setRevealedCard] = useState(0)
+
+  useLayoutEffect(() => {
+    if (!animating && game.lastCard) setRevealedCard(game.lastCard.drawId)
+  }, [animating, game.lastCard])
 
   useEffect(() => {
     if (pending?.type === 'auction') setBid(Math.max(1, pending.highBid + 10))
@@ -132,12 +192,16 @@ export function BoardView({
   const auctionActor = auction ? game.players.find((player) => player.id === auction.toActId) : undefined
   const tax = pending?.type === 'tax' ? incomeTaxAmounts(game, pending.playerId) : null
   const taxpayer = pending?.type === 'tax' ? game.players.find((player) => player.id === pending.playerId) : undefined
-  const showCard = game.lastCard && game.lastCard.drawId !== cardHidden
+  const showCard = game.phase !== 'gameOver' && game.lastCard?.drawId === revealedCard && revealedCard !== cardHidden ? game.lastCard : null
+  const isDouble = roll && roll.dice[0] === roll.dice[1]
+  const burstPlace = celebration?.space != null ? spaceGrid(celebration.space) : null
 
   let status = '準備開始'
   if (!current) status = '遊戲結束'
   else if (game.phase === 'gameOver') status = '遊戲結束'
-  else if (animating) status = `${current.name} 移動中`
+  else if (rolling) status = '擲骰中…'
+  else if (animating && isDouble) status = '雙骰！'
+  else if (animating) status = `${mover?.name ?? current.name} 移動中`
   else if (game.phase === 'awaitJail') status = `${current.name} 在監獄裡`
   else if (game.phase === 'awaitRoll' && game.doublesCount > 0) status = `${current.name} 擲出雙骰，再擲一次`
   else if (game.phase === 'awaitRoll') status = `輪到 ${current.name}`
@@ -148,28 +212,21 @@ export function BoardView({
   else if (game.phase === 'awaitTrade') status = '交易提案等待回應'
 
   return (
-    <div className="board-frame">
+    <div className={`board-frame ${isDouble && !rolling && animating ? 'double-impact' : ''}`}>
       <div className="board" role="group" aria-label="大富翁棋盤">
         {game.players.length > 0 &&
           Array.from({ length: 40 }, (_, id) => (
-            <SpaceTile key={id} space={spaceAt(id)} game={game} positions={positions} animating={animating} onSelect={onSelect} />
+            <SpaceTile key={id} space={spaceAt(id)} game={game} positions={positions} onSelect={onSelect} />
           ))}
-        <div className={`board-center ${!animating && (auction || buy || tax || showCard || game.phase === 'awaitJail') ? 'has-decision' : ''}`}>
+        <div className={`board-center ${!animating && (auction || buy || tax || game.phase === 'awaitJail') ? 'has-decision' : ''}`}>
+          <CityArt />
           <div className="table-brand">
             <span className="crest"><HatMark /></span>
             <div className="brand">經典大富翁</div>
           </div>
           <p className="status" role="status">{status}</p>
-          <Dice dice={game.dice} stamp={game.moveSeq + game.cardSeq + (game.dice?.[0] ?? 0) * 10 + (game.dice?.[1] ?? 0)} />
-          {showCard && game.lastCard && (
-            <div className={`card-banner deck-${game.lastCard.deck}`}>
-              <strong>{game.lastCard.deck === 'chance' ? '機會' : '命運'}</strong>
-              <p>{game.lastCard.text}</p>
-              <button type="button" className="text-btn" onClick={() => setCardHidden(game.lastCard?.drawId ?? 0)}>
-                收起
-              </button>
-            </div>
-          )}
+          <Dice key={roll?.id ?? 0} dice={animating ? roll?.dice ?? game.dice : game.dice} rolling={rolling} />
+          {animating && <div className="motion-spacer" aria-hidden="true" />}
           {canRoll && game.phase === 'awaitJail' && current && (
             <div className="action-row">
               <button type="button" className="btn" onClick={() => onAction({ type: 'ROLL' })}>
@@ -246,7 +303,20 @@ export function BoardView({
           )}
           {current?.isAI && game.phase !== 'gameOver' && !animating && !auction && !tax && !buy && <p className="hint">電腦回合</p>}
         </div>
+        {game.players.filter((player) => !player.bankrupt).map((player) => {
+          const position = positions[player.id] ?? player.position
+          const slot = playersAt(game, positions, position).findIndex(({ id }) => id === player.id)
+          return <BoardPiece key={player.id} player={player} position={position} slot={Math.max(0, slot)}
+            moving={animating && game.lastMove?.playerId === player.id} active={player.id === current?.id} />
+        })}
+        {celebration && game.phase !== 'gameOver' && (
+          <div className="board-burst" style={{ gridArea: burstPlace ? `${burstPlace.gridRow} / ${burstPlace.gridColumn}` : '2 / 2 / 11 / 11' }}>
+            <Burst key={celebration.id} event={celebration} />
+          </div>
+        )}
       </div>
+      {celebration && game.phase !== 'gameOver' && <div className="table-toast" key={celebration.id} role="status">{celebration.label}</div>}
+      {showCard && <CardDraw key={showCard.drawId} card={showCard} onClose={() => setCardHidden(showCard.drawId)} />}
     </div>
   )
 }

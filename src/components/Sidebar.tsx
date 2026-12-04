@@ -9,7 +9,8 @@ import {
   sellAllowed,
   unmortgageAllowed,
 } from '../game/logic'
-import { TOKEN_META } from '../game/tokens'
+import { Piece } from './Artwork'
+import { Balance } from './Effects'
 import type { Action, GameState } from '../game/types'
 import { useEffect, useRef } from 'react'
 
@@ -85,14 +86,13 @@ export function Sidebar({
         <h2>玩家</h2>
         <ul className="player-list">
           {game.players.map((player, index) => {
-            const meta = TOKEN_META[player.token]
             const active = index === game.currentPlayerIndex && game.phase !== 'gameOver'
             return (
               <li key={player.id} className={`player-card ${active ? 'is-active' : ''} ${player.bankrupt ? 'is-out' : ''}`}>
                 <div className="player-head">
-                  <span className="token token-lg" style={{ background: meta.color }}>{meta.emoji}</span>
+                  <Piece token={player.token} />
                   <div className="player-identity">
-                    <strong>{player.name}</strong>
+                    <strong>{player.name}</strong>{active && <span className="active-indicator">回合中</span>}
                     <span className="meta">
                       {player.isAI ? '電腦' : '人類'}
                       {player.inJail ? ` · 獄中 ${player.jailAttempts}/3` : ''}
@@ -100,12 +100,12 @@ export function Sidebar({
                       {player.bankrupt ? ' · 破產' : ''}
                     </span>
                   </div>
-                  <b className="money">{player.bankrupt ? '—' : formatMoney(player.money)}</b>
+                  {player.bankrupt ? <b className="money">—</b> : <Balance amount={player.money} settling={animating} />}
                 </div>
                 <div className="swatches">
                   {Object.keys(game.ownership).map(Number).filter((id) => game.ownership[id]?.ownerId === player.id).map((id) => {
                     const space = spaceAt(id)
-                    const tint = space.kind === 'property' ? COLOR_META[space.color].hex : '#444'
+                    const tint = space.kind === 'property' ? COLOR_META[space.color].hex : '#7695b3'
                     return <i key={id} title={space.name} style={{ background: tint }} />
                   })}
                 </div>
