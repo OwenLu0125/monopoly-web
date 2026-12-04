@@ -10,7 +10,8 @@ const PIPS: Record<number, Array<[number, number]>> = {
 export function Die({ value }: { value: number | null }) {
   const pips = value ? PIPS[value] ?? [] : []
   return (
-    <div className={`die ${value ? 'die-live' : ''}`} role="img" aria-label={value ? `${value} 點` : '尚未擲骰'}>
+    <div className={`die ${value ? 'die-live' : 'die-ready'}`} role="img" aria-label={value ? `${value} 點` : '尚未擲骰'}>
+      {!value && <span className="die-engraving" aria-hidden="true">◇</span>}
       {pips.map(([row, column]) => (
         <span key={`${row}-${column}`} style={{ gridRow: row + 1, gridColumn: column + 1 }} />
       ))}

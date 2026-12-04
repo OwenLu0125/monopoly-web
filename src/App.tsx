@@ -41,7 +41,7 @@ export function App() {
           <span>第 {game.turnNumber} 回合</span>
         </div>
         {current && game.phase !== 'gameOver' && (
-          <span className="turn-pill" style={{ background: TOKEN_META[current.token].color }}>
+          <span className="turn-pill" style={{ borderColor: TOKEN_META[current.token].color }}>
             {TOKEN_META[current.token].emoji} {current.isAI ? `${current.name} 的電腦回合` : `請 ${current.name} 操作`}
           </span>
         )}
@@ -60,7 +60,6 @@ export function App() {
           savedAt={savedAt}
           onAction={dispatch}
           onTrade={() => setTrade(true)}
-          onRules={() => setRules(true)}
           onSelect={setDeed}
         />
       </div>

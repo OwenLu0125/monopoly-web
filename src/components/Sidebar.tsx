@@ -26,7 +26,6 @@ export function Sidebar({
   savedAt,
   onAction,
   onTrade,
-  onRules,
   onSelect,
 }: {
   game: GameState
@@ -34,7 +33,6 @@ export function Sidebar({
   savedAt: number | null
   onAction: (action: Action) => void
   onTrade: () => void
-  onRules: () => void
   onSelect: (id: number) => void
 }) {
   const logRef = useRef<HTMLDivElement>(null)
@@ -57,9 +55,6 @@ export function Sidebar({
   return (
     <aside className="sidebar">
       <div className="side-tools">
-        <button type="button" className="btn ghost" onClick={onRules}>
-          規則
-        </button>
         <button type="button" className="btn ghost" onClick={onTrade} disabled={!canManage || game.phase === 'awaitDebt'}>
           提案交易
         </button>
@@ -86,7 +81,7 @@ export function Sidebar({
         </section>
       )}
 
-      <section className="panel">
+      <section className="panel players-panel">
         <h2>玩家</h2>
         <ul className="player-list">
           {game.players.map((player, index) => {
@@ -96,7 +91,7 @@ export function Sidebar({
               <li key={player.id} className={`player-card ${active ? 'is-active' : ''} ${player.bankrupt ? 'is-out' : ''}`}>
                 <div className="player-head">
                   <span className="token token-lg" style={{ background: meta.color }}>{meta.emoji}</span>
-                  <div>
+                  <div className="player-identity">
                     <strong>{player.name}</strong>
                     <span className="meta">
                       {player.isAI ? '電腦' : '人類'}

@@ -5,6 +5,14 @@ import { formatMoney } from '../game/format'
 import { TOKEN_META } from '../game/tokens'
 import type { Action, GameState, Player, Space } from '../game/types'
 import { Dice } from './Dice'
+import { HatMark } from './HatMark'
+
+const CORNERS = {
+  go: { icon: '←', label: '起點', detail: '領 $200' },
+  jail: { icon: '▥', label: '監獄', detail: '探監' },
+  freeParking: { icon: '', label: '免費停車', detail: '無獎金' },
+  goToJail: { icon: '↙', label: '進監獄', detail: '不領錢' },
+} as const
 
 function playersAt(game: GameState, positions: Record<string, number>, spaceId: number): Player[] {
   return game.players.filter((player) => !player.bankrupt && positions[player.id] === spaceId)
@@ -14,11 +22,13 @@ function SpaceTile({
   space,
   game,
   positions,
+  animating,
   onSelect,
 }: {
   space: Space
   game: GameState
   positions: Record<string, number>
+  animating: boolean
   onSelect: (id: number) => void
 }) {
   const place = spaceGrid(space.id)
@@ -28,6 +38,16 @@ function SpaceTile({
   const here = playersAt(game, positions, space.id)
   const current = game.players[game.currentPlayerIndex]
   const bar = color ? <div className="bar" style={{ background: color.hex }} /> : null
+  const corner = space.kind in CORNERS ? CORNERS[space.kind as keyof typeof CORNERS] : null
+  const buildingDescription = own?.buildings && (own.buildings >= 5 ? '旅館' : `${own.buildings}棟房屋`)
+  const description = [
+    space.name,
+    isOwnable(space) && formatMoney(space.price),
+    owner && `${owner.name}持有`,
+    own?.mortgaged && '抵押中',
+    buildingDescription,
+    ...here.map((player) => player.name),
+  ].filter(Boolean).join('，')
   return (
     <button
       type="button"
@@ -35,41 +55,26 @@ function SpaceTile({
       style={{
         gridColumn: place.gridColumn,
         gridRow: place.gridRow,
-        boxShadow: owner ? `inset 0 0 0 2px ${TOKEN_META[owner.token].color}` : undefined,
       }}
       onClick={() => onSelect(space.id)}
-      title={space.name}
+      title={description}
+      aria-label={description}
     >
       {(place.side === 'top' || place.side === 'left') && bar}
       <div className="body">
-        {space.kind === 'go' ? (
+        {corner ? (
           <>
-            <span className="kicker">領 $200</span>
-            <strong>起點</strong>
-            <span className="go-arrow">←</span>
-          </>
-        ) : space.kind === 'jail' ? (
-          <>
-            <span className="kicker">探監</span>
-            <strong>監獄</strong>
-          </>
-        ) : space.kind === 'freeParking' ? (
-          <>
-            <strong>免費停車</strong>
-            <span className="kicker">無獎金</span>
-          </>
-        ) : space.kind === 'goToJail' ? (
-          <>
-            <span className="kicker">不要領錢</span>
-            <strong>進監獄</strong>
+            <span className="corner-icon" aria-hidden="true">{corner.icon}</span>
+            <strong>{corner.label}</strong>
+            <span className="kicker">{corner.detail}</span>
           </>
         ) : (
           <>
             <span className="space-name">{space.shortName}</span>
             {isOwnable(space) && !owner && <span className="space-price">{formatMoney(space.price)}</span>}
             {own && own.buildings > 0 && (
-              <span className="pips">
-                {own.buildings >= 5 ? <b className="hotel-pip">旅</b> : Array.from({ length: own.buildings }, (_, index) => <i key={index} />)}
+              <span className="buildings">
+                {own.buildings >= 5 ? <b className="hotel-pip" /> : Array.from({ length: own.buildings }, (_, index) => <i key={index} />)}
               </span>
             )}
             {own?.mortgaged && <span className="mortgage-pip">押</span>}
@@ -77,13 +82,13 @@ function SpaceTile({
         )}
       </div>
       {(place.side === 'bottom' || place.side === 'right') && bar}
-      {owner && <span className="owner-dot" style={{ background: TOKEN_META[owner.token].color }} />}
+      {owner && <span className="ownership-mark" style={{ color: TOKEN_META[owner.token].color }} aria-hidden="true" />}
       {here.length > 0 && (
-        <span className="tokens">
+        <span className="tokens" aria-hidden="true">
           {here.map((player) => (
             <span
               key={player.id}
-              className={`token ${player.id === current?.id ? 'token-live' : ''}`}
+              className={`token ${player.id === current?.id ? `token-live ${animating ? 'token-step' : ''}` : ''}`}
               style={{ background: TOKEN_META[player.token].color }}
               title={player.name}
             >
@@ -93,17 +98,6 @@ function SpaceTile({
         </span>
       )}
     </button>
-  )
-}
-
-function HatMark() {
-  return (
-    <svg className="hat-mark" viewBox="0 0 64 40" aria-hidden="true">
-      <ellipse cx="32" cy="34" rx="22" ry="5" fill="#1a120c" />
-      <rect x="22" y="8" width="20" height="22" rx="2" fill="#1a120c" />
-      <rect x="12" y="28" width="40" height="6" rx="2" fill="#120c08" />
-      <rect x="22" y="16" width="20" height="3" fill="#e6c27a" />
-    </svg>
   )
 }
 
@@ -158,12 +152,14 @@ export function BoardView({
       <div className="board" role="group" aria-label="大富翁棋盤">
         {game.players.length > 0 &&
           Array.from({ length: 40 }, (_, id) => (
-            <SpaceTile key={id} space={spaceAt(id)} game={game} positions={positions} onSelect={onSelect} />
+            <SpaceTile key={id} space={spaceAt(id)} game={game} positions={positions} animating={animating} onSelect={onSelect} />
           ))}
-        <div className="board-center">
-          <HatMark />
-          <div className="brand">經典大富翁</div>
-          <p className="status">{status}</p>
+        <div className={`board-center ${!animating && (auction || buy || tax || showCard || game.phase === 'awaitJail') ? 'has-decision' : ''}`}>
+          <div className="table-brand">
+            <span className="crest"><HatMark /></span>
+            <div className="brand">經典大富翁</div>
+          </div>
+          <p className="status" role="status">{status}</p>
           <Dice dice={game.dice} stamp={game.moveSeq + game.cardSeq + (game.dice?.[0] ?? 0) * 10 + (game.dice?.[1] ?? 0)} />
           {showCard && game.lastCard && (
             <div className={`card-banner deck-${game.lastCard.deck}`}>
@@ -192,21 +188,24 @@ export function BoardView({
               <button type="button" className="btn btn-roll" onClick={() => onAction({ type: 'ROLL' })}>
                 擲骰
               </button>
-              <span className="hint">空白鍵</span>
+              <kbd>空白鍵</kbd>
             </div>
           )}
           {!animating && buy && isOwnable(buy) && buyer && !buyer.isAI && (
-            <div className="action-row">
-              <button type="button" className="btn" disabled={buyer.money < buy.price} onClick={() => onAction({ type: 'BUY' })}>
-                購買 {formatMoney(buy.price)}
-              </button>
-              <button type="button" className="btn ghost" onClick={() => onAction({ type: 'DECLINE_BUY' })}>
-                放棄並拍賣
-              </button>
+            <div className="decision-card buy-card" style={{ borderTopColor: buy.kind === 'property' ? COLOR_META[buy.color].hex : undefined }}>
+              <strong>{buy.name}</strong>
+              <div className="action-row">
+                <button type="button" className="btn" disabled={buyer.money < buy.price} onClick={() => onAction({ type: 'BUY' })}>
+                  購買 {formatMoney(buy.price)}
+                </button>
+                <button type="button" className="btn ghost" onClick={() => onAction({ type: 'DECLINE_BUY' })}>
+                  放棄並拍賣
+                </button>
+              </div>
             </div>
           )}
           {!animating && auction && auctionSpace && auctionActor && (
-            <div className="auction-box">
+            <div className="decision-card auction-box">
               <strong>拍賣「{auctionSpace.name}」</strong>
               <p>{auction.highBidderId ? `目前 ${formatMoney(auction.highBid)}` : '尚無人出價'} · 輪到 {auctionActor.name}</p>
               {!auctionActor.isAI && (
