@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
-import { COLOR_META, RAILROAD_RENT, isOwnable, mortgageValue, spaceAt, unmortgageCost } from '../game/board'
+import { COLOR_META, isOwnable, mortgageValue, spaceAt, unmortgageCost } from '../game/board'
 import { formatMoney } from '../game/format'
 import { evaluateTrade, livingPlayers, netWorth, playerById } from '../game/logic'
 import { Emblem, Piece } from './Artwork'
 import { Burst } from './Effects'
-import { PropertySummary } from './PropertySummary'
+import { PropertySummary, RentDetails } from './PropertySummary'
 import { Modal } from './Modal'
 import type { Celebration } from '../hooks/feedback'
 import type { Action, GameState, TradeOffer } from '../game/types'
@@ -51,24 +51,8 @@ export function DeedDialog({ game, spaceId, onClose }: { game: GameState; spaceI
           <details className="deed-details" open={window.matchMedia('(hover: hover) and (pointer: fine)').matches}>
             <summary>地契與租金明細</summary>
             <p>定價 {formatMoney(space.price)} · 抵押值 {formatMoney(mortgageValue(space.price))} · 贖回 {formatMoney(unmortgageCost(space.price))}</p>
-            {space.kind === 'property' && (
-              <table className="rent-table">
-                <tbody>
-                  {['空地', '一棟房屋', '兩棟房屋', '三棟房屋', '四棟房屋', '旅館'].map((label, index) => (
-                    <tr key={label}>
-                      <th>{label}</th>
-                      <td>{formatMoney(space.rents[index] ?? 0)}{index === 0 ? '（壟斷未蓋房則加倍）' : ''}</td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <th>每棟造價</th>
-                    <td>{formatMoney(space.houseCost)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            )}
-            {space.kind === 'railroad' && <p>持有 1 到 4 條鐵路的租金：{RAILROAD_RENT.slice(1).map((rent) => formatMoney(rent)).join('、')}。</p>}
-            {space.kind === 'utility' && <p>持有一家時租金為骰子 4 倍，兩家為 10 倍。機會卡送到這裡則固定 10 倍。</p>}
+            <RentDetails space={space} />
+            {space.kind === 'property' && <p>每棟造價 {formatMoney(space.houseCost)}</p>}
           </details>
         </>
       ) : (
@@ -116,10 +100,12 @@ export function GameOverDialog({ game, onAgain, celebration }: { game: GameState
 
 export function TradeDialog({
   game,
+  initialPartner,
   onClose,
   onAction,
 }: {
   game: GameState
+  initialPartner?: string
   onClose: () => void
   onAction: (action: Action) => void
 }) {
@@ -155,21 +141,23 @@ export function TradeDialog({
       </Modal>
     )
   }
-  return <TradeComposer game={game} onClose={onClose} onAction={onAction} />
+  return <TradeComposer game={game} initialPartner={initialPartner} onClose={onClose} onAction={onAction} />
 }
 
 function TradeComposer({
   game,
+  initialPartner,
   onClose,
   onAction,
 }: {
   game: GameState
+  initialPartner?: string
   onClose: () => void
   onAction: (action: Action) => void
 }) {
   const me = game.players[game.currentPlayerIndex]
   const others = livingPlayers(game).filter((player) => player.id !== me?.id)
-  const [toId, setToId] = useState(others[0]?.id ?? '')
+  const [toId, setToId] = useState(initialPartner ?? others[0]?.id ?? '')
   const [offerMoney, setOfferMoney] = useState(0)
   const [requestMoney, setRequestMoney] = useState(0)
   const [offerProperties, setOfferProperties] = useState<number[]>([])

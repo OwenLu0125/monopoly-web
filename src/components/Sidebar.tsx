@@ -1,25 +1,11 @@
 import { BOARD, COLOR_META, isOwnable, spaceAt } from '../game/board'
 import { buildingLabel, formatMoney } from '../game/format'
-import {
-  buildAllowed,
-  canCoverDebt,
-  currentPlayer,
-  mortgageAllowed,
-  playerById,
-  sellAllowed,
-  unmortgageAllowed,
-} from '../game/logic'
+import { canCoverDebt, playerById } from '../game/logic'
+import { canStartTrade, humanManagingActorId, managingActorId, tileActionReason } from '../game/tileActions'
 import { Piece, PLAYER_COLORS } from './Artwork'
 import { Balance } from './Effects'
 import type { Action, GameState, Player } from '../game/types'
 import { useEffect, useRef } from 'react'
-
-function actorId(game: GameState): string | null {
-  if (game.phase === 'gameOver') return null
-  if (game.pending?.type === 'debt') return game.pending.debtorId
-  if (game.phase === 'awaitRoll' || game.phase === 'awaitJail') return currentPlayer(game).id
-  return null
-}
 
 function PropertyGroups({ game, player }: { game: GameState; player: Player }) {
   const groups = new Map<string, { color: string; properties: { id: number; name: string }[] }>()
@@ -72,10 +58,10 @@ export function Sidebar({
     if (node) node.scrollTop = node.scrollHeight
   }, [game.log.length])
 
-  const managerId = actorId(game)
+  const managerId = managingActorId(game)
   const manager = managerId ? playerById(game, managerId) : null
   const debt = game.pending?.type === 'debt' ? game.pending : null
-  const canManage = Boolean(manager && !manager.isAI && !animating && managerId)
+  const canManage = humanManagingActorId(game, animating) !== null
   const owned = manager
     ? Object.keys(game.ownership)
         .map(Number)
@@ -86,7 +72,7 @@ export function Sidebar({
   return (
     <aside className="sidebar">
       <div className="side-tools">
-        <button type="button" className="btn ghost" onClick={onTrade} disabled={!canManage || game.phase === 'awaitDebt'}>
+        <button type="button" className="btn ghost" onClick={onTrade} disabled={!canStartTrade(game, animating)}>
           提案交易
         </button>
         <span className="save-flag">{savedAt ? '已自動存檔' : '尚未存檔'}</span>
@@ -169,16 +155,16 @@ export function Sidebar({
                     <span className="deed-actions">
                       {space.kind === 'property' && (
                         <>
-                          <button type="button" disabled={!buildAllowed(game, manager.id, id)} onClick={() => onAction({ type: 'BUILD', spaceId: id })}>+</button>
-                          <button type="button" disabled={!sellAllowed(game, manager.id, id)} onClick={() => onAction({ type: 'SELL_BUILDING', spaceId: id })}>−</button>
+                          <button type="button" disabled={tileActionReason(game, manager.id, id, 'BUILD') !== null} onClick={() => onAction({ type: 'BUILD', spaceId: id })}>+</button>
+                          <button type="button" disabled={tileActionReason(game, manager.id, id, 'SELL_BUILDING') !== null} onClick={() => onAction({ type: 'SELL_BUILDING', spaceId: id })}>−</button>
                         </>
                       )}
                       {own?.mortgaged ? (
-                        <button type="button" disabled={!unmortgageAllowed(game, manager.id, id) || game.phase === 'awaitDebt'} onClick={() => onAction({ type: 'UNMORTGAGE', spaceId: id })}>
+                        <button type="button" disabled={tileActionReason(game, manager.id, id, 'UNMORTGAGE') !== null} onClick={() => onAction({ type: 'UNMORTGAGE', spaceId: id })}>
                           贖回
                         </button>
                       ) : (
-                        <button type="button" disabled={!mortgageAllowed(game, manager.id, id)} onClick={() => onAction({ type: 'MORTGAGE', spaceId: id })}>
+                        <button type="button" disabled={tileActionReason(game, manager.id, id, 'MORTGAGE') !== null} onClick={() => onAction({ type: 'MORTGAGE', spaceId: id })}>
                           抵押
                         </button>
                       )}

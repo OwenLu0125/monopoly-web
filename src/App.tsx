@@ -21,13 +21,13 @@ export function App() {
   const celebration = useCelebrations(game, animating)
   const soundControl = <SoundButton muted={isMuted} toggle={toggleSound} />
   const [rules, setRules] = useState(false)
-  const [trade, setTrade] = useState(false)
+  const [trade, setTrade] = useState<string | null>(null)
   const [highlight, setHighlight] = useState<string | null>(null)
   const [deed, setDeed] = useState<number | null>(null)
   const [confirmNew, setConfirmNew] = useState(false)
 
   useEffect(() => {
-    if (game?.pending?.type === 'trade') setTrade(false)
+    if (game?.pending?.type === 'trade') setTrade(null)
   }, [game])
 
   if (!game) {
@@ -44,7 +44,7 @@ export function App() {
   }
 
   const current = game.players[game.currentPlayerIndex]
-  const showTrade = trade || game.pending?.type === 'trade'
+  const showTrade = trade !== null || game.pending?.type === 'trade'
 
   return (
     <div className="shell">
@@ -66,7 +66,7 @@ export function App() {
       </header>
       <div className="layout">
         <div className="board-column">
-          <BoardView game={game} positions={positions} animating={animating} rolling={rolling} roll={roll} celebration={celebration} highlight={highlight} onClearHighlight={() => setHighlight(null)} onAction={dispatch} onSelect={setDeed} />
+          <BoardView game={game} positions={positions} animating={animating} rolling={rolling} roll={roll} celebration={celebration} highlight={highlight} onClearHighlight={() => setHighlight(null)} onAction={dispatch} onSelect={setDeed} onTrade={setTrade} />
         </div>
         <Sidebar
           game={game}
@@ -75,7 +75,7 @@ export function App() {
           highlight={highlight}
           onHighlight={(id) => setHighlight((selected) => selected === id ? null : id)}
           onAction={dispatch}
-          onTrade={() => setTrade(true)}
+          onTrade={() => setTrade('')}
           onSelect={setDeed}
         />
       </div>
@@ -84,10 +84,11 @@ export function App() {
       {showTrade && (
         <TradeDialog
           game={game}
-          onClose={() => setTrade(false)}
+          initialPartner={trade || undefined}
+          onClose={() => setTrade(null)}
           onAction={(action) => {
             dispatch(action)
-            if (action.type !== 'PROPOSE_TRADE') setTrade(false)
+            if (action.type !== 'PROPOSE_TRADE') setTrade(null)
           }}
         />
       )}
@@ -97,7 +98,7 @@ export function App() {
           celebration={celebration}
           onAgain={() => {
             setDeed(null)
-            setTrade(false)
+            setTrade(null)
             setHighlight(null)
             abandon()
           }}
@@ -111,7 +112,7 @@ export function App() {
           onClose={() => setConfirmNew(false)}
           onConfirm={() => {
             setConfirmNew(false)
-            setTrade(false)
+            setTrade(null)
             setDeed(null)
             setHighlight(null)
             abandon()
