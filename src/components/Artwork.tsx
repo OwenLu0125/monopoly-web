@@ -1,5 +1,4 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { TOKEN_META } from '../game/tokens'
 import type { Space, TokenId } from '../game/types'
 
 // Original vector artwork. All emblems share a 32-unit grid and rounded strokes.
@@ -28,8 +27,15 @@ export function Emblem({ name }: { name: IconName }) {
   return <svg className="emblem" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">{icons[name]}</svg>
 }
 
+export const PLAYER_COLORS: Record<TokenId, string> = {
+  car: '#c51c43',
+  dog: '#154fd1',
+  hat: '#08764a',
+  ship: '#8629aa',
+}
+
 export function Piece({ token }: { token: TokenId }) {
-  return <span aria-hidden="true" className="piece" style={{ '--piece-color': TOKEN_META[token].color } as CSSProperties}><Emblem name={token} /></span>
+  return <span aria-hidden="true" className="piece" style={{ '--piece-color': PLAYER_COLORS[token] } as CSSProperties}><Emblem name={token} /></span>
 }
 
 export function CityArt() {

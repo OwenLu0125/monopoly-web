@@ -4,8 +4,7 @@ import { ConfirmDialog, DeedDialog, GameOverDialog, RulesDialog, TradeDialog } f
 import { Setup } from './components/Setup'
 import { Sidebar } from './components/Sidebar'
 import { loadGame } from './game/storage'
-import { TOKEN_META } from './game/tokens'
-import { Emblem, Piece } from './components/Artwork'
+import { Emblem, Piece, PLAYER_COLORS } from './components/Artwork'
 import { useSound } from './hooks/sound'
 import { useCelebrations } from './hooks/feedback'
 import { useGame } from './hooks/useGame'
@@ -23,6 +22,7 @@ export function App() {
   const soundControl = <SoundButton muted={isMuted} toggle={toggleSound} />
   const [rules, setRules] = useState(false)
   const [trade, setTrade] = useState(false)
+  const [highlight, setHighlight] = useState<string | null>(null)
   const [deed, setDeed] = useState<number | null>(null)
   const [confirmNew, setConfirmNew] = useState(false)
 
@@ -54,7 +54,7 @@ export function App() {
           <span>第 {game.turnNumber} 回合</span>
         </div>
         {current && game.phase !== 'gameOver' && (
-          <span className="turn-pill" style={{ borderColor: TOKEN_META[current.token].color }}>
+          <span className="turn-pill" style={{ borderColor: PLAYER_COLORS[current.token] }}>
             <Piece token={current.token} /> {current.isAI ? `${current.name} 的電腦回合` : `請 ${current.name} 操作`}
           </span>
         )}
@@ -66,12 +66,14 @@ export function App() {
       </header>
       <div className="layout">
         <div className="board-column">
-          <BoardView game={game} positions={positions} animating={animating} rolling={rolling} roll={roll} celebration={celebration} onAction={dispatch} onSelect={setDeed} />
+          <BoardView game={game} positions={positions} animating={animating} rolling={rolling} roll={roll} celebration={celebration} highlight={highlight} onClearHighlight={() => setHighlight(null)} onAction={dispatch} onSelect={setDeed} />
         </div>
         <Sidebar
           game={game}
           animating={animating}
           savedAt={savedAt}
+          highlight={highlight}
+          onHighlight={(id) => setHighlight((selected) => selected === id ? null : id)}
           onAction={dispatch}
           onTrade={() => setTrade(true)}
           onSelect={setDeed}
@@ -96,6 +98,7 @@ export function App() {
           onAgain={() => {
             setDeed(null)
             setTrade(false)
+            setHighlight(null)
             abandon()
           }}
         />
@@ -110,6 +113,7 @@ export function App() {
             setConfirmNew(false)
             setTrade(false)
             setDeed(null)
+            setHighlight(null)
             abandon()
           }}
         />

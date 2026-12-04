@@ -20,7 +20,7 @@ export function readRoll(before: GameState, after: GameState) {
   return null
 }
 
-export type Celebration = { id: number; label: string; space: number | null; large?: boolean }
+export type Celebration = { id: number; label: string; space: number | null; large?: boolean; purchase?: boolean }
 
 export function useCelebrations(game: GameState | null, animating: boolean) {
   const previous = useRef(game)
@@ -58,8 +58,8 @@ export function useCelebrations(game: GameState | null, animating: boolean) {
 
     const id = game.logSeq
     if (won) setCelebration({ id, label: '棋局勝利', space: null, large: true })
-    else if (monopoly) setCelebration({ id, label: `集齊${COLOR_META[monopoly].label}`, space: purchasedSpace ?? null, large: true })
-    else if (purchase) setCelebration({ id, label: '地產入手', space: purchasedSpace ?? null })
+    else if (monopoly) setCelebration({ id, label: `集齊${COLOR_META[monopoly].label}`, space: purchasedSpace ?? null, large: true, purchase })
+    else if (purchase) setCelebration({ id, label: '地產入手', space: purchasedSpace ?? null, purchase })
     else if (go) setCelebration({ id, label: '起點獎金', space: SPACE.go })
   }, [game, animating])
 

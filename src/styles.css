@@ -174,28 +174,6 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   background: #176044;
 }
 .hotel-pip { width: clamp(9px, 2.7cqw, 20px); background: #a03532; }
-.mortgage-pip { color: #843830; font-weight: 700; font-size: clamp(8px, 1.45cqw, 12px); }
-.ownership-mark {
-  position: absolute;
-  inset: 0;
-  box-shadow: inset 0 0 0 1px currentColor;
-  border-radius: inherit;
-  pointer-events: none;
-}
-.ownership-mark::after {
-  content: '';
-  position: absolute;
-  background: currentColor;
-  width: clamp(5px, 1.3cqw, 10px);
-  height: clamp(5px, 1.4cqw, 11px);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
-  top: 1px;
-  right: 1px;
-}
-.side-top .ownership-mark::after, .side-bottom .ownership-mark::after { top: 1px; right: auto; left: 1px; }
-.side-top .ownership-mark::after { top: auto; bottom: 1px; transform: rotate(180deg); }
-.side-right .ownership-mark::after { left: 1px; }
-
 .board-center {
   grid-area: 2 / 2 / 11 / 11;
   position: relative;
@@ -312,9 +290,7 @@ kbd {
 .player-identity { min-width: 0; overflow-wrap: anywhere; }
 .player-head .money { margin-left: auto; color: #fae2aa; font-size: 1.15rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .player-head .meta { display: block; font-size: .75rem; }
-.swatches { display: flex; flex-wrap: wrap; gap: 3px; }
-.swatches:not(:empty) { margin: 6px 0 0 48px; }
-.swatches i, .deed-name i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+.deed-name i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
 .deed-list li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; align-items: center; }
 .deed-name { display: flex; align-items: center; gap: 5px; background: transparent; color: inherit; border: 0; padding: 4px 0; }
 .deed-name em { color: var(--muted); font-style: normal; font-size: .75rem; }
@@ -673,7 +649,6 @@ kbd {
 .player-card { position: relative; padding: 12px; }
 .player-card.is-active { background: linear-gradient(108deg, #294f73, #142840 80%); box-shadow: inset 0 1px #e6d1a333; }
 .active-indicator { display: inline-block; margin-left: 6px; font-size: .65rem; padding: 1px 5px; border-radius: 4px; background: #edd193; color: #18253b; vertical-align: middle; white-space: nowrap; }
-.swatches i { border: 1px solid #fff6; box-shadow: inset 0 -2px #0004; }
 .money { position: relative; }
 .balance-pop { position: absolute; right: 0; top: -1.15em; padding: 0 5px; border-radius: 4px; background: #101c30; font-size: .88rem; z-index: 1; animation: money-rise 1.4s both; pointer-events: none; }
 .balance-pop.gain { color: #8ef3b8; }
@@ -811,4 +786,101 @@ kbd {
   .burst i { display: none; }
   .btn:not(:disabled):hover, .btn:not(:disabled):active,
   .count-row button:hover, .count-row button:active, .setup-players button:not(:disabled):hover { transform: none; }
+}
+
+.space.is-owned {
+  --flag-size: clamp(16px, 4.35cqw, 33px);
+  --group-bar: clamp(4px, 1.45cqw, 12px);
+  background: color-mix(in srgb, var(--owner-color) 22%, #fffdf7);
+  box-shadow: inset 0 0 0 clamp(2px, .48cqw, 4px) var(--owner-color);
+}
+.space.is-mortgaged {
+  background: repeating-linear-gradient(135deg, #17263a23 0 2px, transparent 2px 5px), #ede9df;
+}
+.owner-flag {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--flag-size);
+  height: var(--flag-size);
+  background: var(--owner-color);
+  color: white;
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%);
+  transform-origin: center bottom;
+  pointer-events: none;
+}
+.owner-flag .emblem { width: 88%; height: 88%; margin-bottom: 12%; stroke-width: 2.6; }
+.side-top .owner-flag, .side-bottom .owner-flag { left: calc(50% - var(--flag-size) / 2); }
+.side-top .owner-flag { top: max(2px, var(--group-bar)); }
+.side-bottom .owner-flag { bottom: max(2px, var(--group-bar)); }
+.side-left .owner-flag, .side-right .owner-flag { top: calc(50% - var(--flag-size) / 2); }
+.side-left .owner-flag { right: 3px; }
+.side-right .owner-flag { left: 3px; }
+.side-top.is-owned .body { padding: var(--flag-size) 0 var(--piece-slot); }
+.side-bottom.is-owned .body { padding: var(--piece-slot) 0 var(--flag-size); }
+.side-left.is-owned .body { padding: 0 calc(var(--flag-size) + 3px) 0 3px; align-items: center; }
+.side-right.is-owned .body { padding: 0 3px 0 calc(var(--flag-size) + 3px); align-items: center; }
+.is-owned:not(.kind-property) .body { --flag-size: clamp(19px, 5cqw, 38px); }
+.mortgage-pip { color: #612928; font-size: clamp(8px, 1.6cqw, 12px); font-weight: 900; }
+.space.owner-dim { opacity: .43; }
+.space.owner-dim:hover, .space.owner-dim:focus-visible { opacity: .8; }
+.space.owner-highlight { outline: 2px solid white; outline-offset: -2px; }
+.space.is-owned:focus-visible { outline: 2px dashed #08192e; outline-offset: -3px; }
+.board-center .clear-highlight { position: absolute; z-index: 1; inset: 4px 4px auto auto; padding: 4px 8px; background: #10243b; }
+.flag-plant { animation: flag-plant .38s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes flag-plant {
+  0% { transform: translateY(-45%) scale(.65, 1.25); }
+  48% { transform: scale(1.17, .8); }
+  74% { transform: scale(.96, 1.09); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flag-plant { animation: none; }
+}
+
+.player-card { width: 100%; min-height: 44px; text-align: start; color: inherit; border-inline-start-width: 5px; }
+.player-card:hover { background-color: #213955; }
+.player-card[aria-pressed="true"] { outline: 2px solid #f8e8bc; outline-offset: -2px; background: #263e59; }
+.property-groups { display: grid; gap: 5px; }
+.property-groups:not(:empty) { margin-top: 8px; }
+.property-group { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.group-label { font-size: .74rem; color: #d6e3f1; margin-inline-end: 3px; }
+.property-chip { border-inline-start: 4px solid; padding: 2px 5px; border-radius: 4px; color: #fff8e7; background: #ffffff18; font-size: .77rem; }
+
+.tile-preview {
+  position: fixed;
+  z-index: 10;
+  width: min(240px, calc(100vw - 16px));
+  padding: 10px 12px;
+  background: #10243b;
+  color: #fff5dd;
+  border: 1px solid #a9bfd8;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px #0008;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.property-summary { display: grid; gap: 6px; font-size: .9rem; margin-block: 6px 12px; }
+.tile-preview .property-summary { margin-bottom: 0; }
+.property-owner { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.property-owner .piece { width: 25px; }
+.property-owner > span:last-child:not(.piece) { color: #e6d2b4; }
+.deed-details { margin-block: 12px; }
+.deed-details summary { cursor: pointer; padding-block: 7px; color: var(--gold); }
+@media (pointer: coarse) {
+  .deed-modal { margin: auto auto 0; width: min(560px, 100%); padding-bottom: max(18px, env(safe-area-inset-bottom)); }
+  .deed-modal > .btn { min-height: 44px; }
+}
+
+/* Leave an independent row for visiting pieces on the short side tiles. */
+.side-left.is-owned.has-pieces .body, .side-right.is-owned.has-pieces .body {
+  padding-bottom: calc(var(--piece-slot) + 1px);
+}
+.side-left.is-owned.has-pieces .owner-flag, .side-right.is-owned.has-pieces .owner-flag {
+  top: calc(50% - (var(--flag-size) + var(--piece-slot) + 1px) / 2);
+}
+.board-piece.side-left, .board-piece.side-right {
+  justify-self: start;
+  left: 3px;
+  margin-block: 0 1px;
 }
