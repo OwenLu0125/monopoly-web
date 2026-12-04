@@ -4,6 +4,7 @@ import { formatMoney } from '../game/format'
 import { evaluateTrade, livingPlayers, netWorth, playerById } from '../game/logic'
 import { Emblem, Piece } from './Artwork'
 import { Burst } from './Effects'
+import { PropertySummary } from './PropertySummary'
 import { Modal } from './Modal'
 import type { Celebration } from '../hooks/feedback'
 import type { Action, GameState, TradeOffer } from '../game/types'
@@ -39,8 +40,6 @@ export function RulesDialog({ onClose }: { onClose: () => void }) {
 
 export function DeedDialog({ game, spaceId, onClose }: { game: GameState; spaceId: number; onClose: () => void }) {
   const space = spaceAt(spaceId)
-  const own = isOwnable(space) ? game.ownership[spaceId] : undefined
-  const owner = own?.ownerId ? game.players.find((player) => player.id === own.ownerId) : undefined
   const color = space.kind === 'property' ? COLOR_META[space.color] : undefined
   return (
     <Modal titleId="deed-title" className="deed-modal" onClose={onClose}>
@@ -48,26 +47,29 @@ export function DeedDialog({ game, spaceId, onClose }: { game: GameState; spaceI
       <h2 id="deed-title">{space.name}</h2>
       {isOwnable(space) ? (
         <>
-          <p>定價 {formatMoney(space.price)} · 抵押值 {formatMoney(mortgageValue(space.price))} · 贖回 {formatMoney(unmortgageCost(space.price))}</p>
-          <p>{owner ? `${owner.name} 持有` : '目前沒有主人'}{own?.mortgaged ? '，抵押中' : ''}</p>
-          {space.kind === 'property' && (
-            <table className="rent-table">
-              <tbody>
-                {['空地', '一棟房屋', '兩棟房屋', '三棟房屋', '四棟房屋', '旅館'].map((label, index) => (
-                  <tr key={label}>
-                    <th>{label}</th>
-                    <td>{formatMoney(space.rents[index] ?? 0)}{index === 0 ? '（壟斷未蓋房則加倍）' : ''}</td>
+          <PropertySummary game={game} space={space} />
+          <details className="deed-details" open={window.matchMedia('(hover: hover) and (pointer: fine)').matches}>
+            <summary>地契與租金明細</summary>
+            <p>定價 {formatMoney(space.price)} · 抵押值 {formatMoney(mortgageValue(space.price))} · 贖回 {formatMoney(unmortgageCost(space.price))}</p>
+            {space.kind === 'property' && (
+              <table className="rent-table">
+                <tbody>
+                  {['空地', '一棟房屋', '兩棟房屋', '三棟房屋', '四棟房屋', '旅館'].map((label, index) => (
+                    <tr key={label}>
+                      <th>{label}</th>
+                      <td>{formatMoney(space.rents[index] ?? 0)}{index === 0 ? '（壟斷未蓋房則加倍）' : ''}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <th>每棟造價</th>
+                    <td>{formatMoney(space.houseCost)}</td>
                   </tr>
-                ))}
-                <tr>
-                  <th>每棟造價</th>
-                  <td>{formatMoney(space.houseCost)}</td>
-                </tr>
-              </tbody>
-            </table>
-          )}
-          {space.kind === 'railroad' && <p>持有 1 到 4 條鐵路的租金：{RAILROAD_RENT.slice(1).map((rent) => formatMoney(rent)).join('、')}。</p>}
-          {space.kind === 'utility' && <p>持有一家時租金為骰子 4 倍，兩家為 10 倍。機會卡送到這裡則固定 10 倍。</p>}
+                </tbody>
+              </table>
+            )}
+            {space.kind === 'railroad' && <p>持有 1 到 4 條鐵路的租金：{RAILROAD_RENT.slice(1).map((rent) => formatMoney(rent)).join('、')}。</p>}
+            {space.kind === 'utility' && <p>持有一家時租金為骰子 4 倍，兩家為 10 倍。機會卡送到這裡則固定 10 倍。</p>}
+          </details>
         </>
       ) : (
         <p>

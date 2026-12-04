@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { COLOR_META, isOwnable, spaceAt, spaceGrid } from '../game/board'
 import { incomeTaxAmounts } from '../game/logic'
 import { formatMoney } from '../game/format'
-import { TOKEN_META } from '../game/tokens'
 import type { Action, GameState, Player, Space } from '../game/types'
 import { Dice } from './Dice'
 import { HatMark } from './HatMark'
-import { CityArt, Emblem, Piece } from './Artwork'
+import { CityArt, Emblem, Piece, PLAYER_COLORS } from './Artwork'
+import { PropertySummary } from './PropertySummary'
 import { Burst } from './Effects'
 import { reduceMotion } from '../hooks/feedback'
 import type { Celebration, readRoll } from '../hooks/feedback'
@@ -26,20 +28,44 @@ function SpaceTile({
   space,
   game,
   positions,
+  highlight,
+  purchaseId,
   onSelect,
 }: {
   space: Space
   game: GameState
   positions: Record<string, number>
+  highlight: string | null
+  purchaseId?: number
   onSelect: (id: number) => void
 }) {
+  const [preview, setPreview] = useState<DOMRect | null>(null)
   const place = spaceGrid(space.id)
+  function showPreview(tile: HTMLButtonElement) {
+    if (isOwnable(space) && window.matchMedia('(hover: hover)').matches) setPreview(tile.getBoundingClientRect())
+  }
+
+  useEffect(() => {
+    if (!preview) return
+    const hide = () => setPreview(null)
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') hide() }
+    window.addEventListener('scroll', hide, true)
+    window.addEventListener('resize', hide)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('scroll', hide, true)
+      window.removeEventListener('resize', hide)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [preview])
   const own = isOwnable(space) ? game.ownership[space.id] : undefined
   const owner = own?.ownerId ? game.players.find((player) => player.id === own.ownerId) : undefined
   const color = space.kind === 'property' ? COLOR_META[space.color] : undefined
   const here = playersAt(game, positions, space.id)
   const current = game.players[game.currentPlayerIndex]
   const bar = color ? <div className="bar" style={{ background: color.hex }} /> : null
+  const isCurrent = here.some((player) => player.id === current?.id)
+  const emphasis = highlight ? owner?.id === highlight ? 'owner-highlight' : 'owner-dim' : ''
   const corner = space.kind in CORNERS ? CORNERS[space.kind as keyof typeof CORNERS] : null
   const buildingDescription = own?.buildings && (own.buildings >= 5 ? '旅館' : `${own.buildings}棟房屋`)
   const description = [
@@ -50,43 +76,66 @@ function SpaceTile({
     buildingDescription,
     ...here.map((player) => player.name),
   ].filter(Boolean).join('，')
+  const badge = owner && (
+    <span key={purchaseId ?? 'owner'} className={`owner-flag ${purchaseId !== undefined ? 'flag-plant' : ''}`} aria-hidden="true">
+      <Emblem name={owner.token} />
+    </span>
+  )
   return (
-    <button
-      type="button"
-      className={`space side-${place.side} kind-${space.kind} ${here.some((player) => player.id === current?.id) ? 'is-current' : ''}`}
-      style={{
-        gridColumn: place.gridColumn,
-        gridRow: place.gridRow,
-      }}
-      onClick={() => onSelect(space.id)}
-      title={description}
-      aria-label={description}
-    >
-      {(place.side === 'top' || place.side === 'left') && bar}
-      <div className="body">
-        {corner ? (
-          <>
-            <span className="corner-icon" aria-hidden="true"><Emblem name={space.kind} /></span>
-            <strong>{corner.label}</strong>
-            <span className="kicker">{corner.detail}</span>
-          </>
-        ) : (
-          <>
-            <span className="tile-icon"><Emblem name={space.kind} /></span>
-            <span className="space-name">{space.shortName}</span>
-            {isOwnable(space) && !owner && <span className="space-price">{formatMoney(space.price)}</span>}
-            {own && own.buildings > 0 && (
-              <span className="buildings">
-                {own.buildings >= 5 ? <b className="hotel-pip" /> : Array.from({ length: own.buildings }, (_, index) => <i key={index} />)}
-              </span>
-            )}
-            {own?.mortgaged && <span className="mortgage-pip">押</span>}
-          </>
-        )}
-      </div>
-      {(place.side === 'bottom' || place.side === 'right') && bar}
-      {owner && <span className="ownership-mark" style={{ color: TOKEN_META[owner.token].color }} aria-hidden="true" />}
-    </button>
+    <>
+      <button
+        type="button"
+        className={`space side-${place.side} kind-${space.kind} ${owner ? 'is-owned' : ''} ${own?.mortgaged ? 'is-mortgaged' : ''} ${emphasis} ${here.length ? 'has-pieces' : ''} ${isCurrent ? 'is-current' : ''}`}
+        style={{
+          gridColumn: place.gridColumn,
+          gridRow: place.gridRow,
+          '--owner-color': owner && PLAYER_COLORS[owner.token],
+        } as CSSProperties}
+        onClick={() => { setPreview(null); onSelect(space.id) }}
+        onPointerEnter={(event) => { if (event.pointerType === 'mouse') showPreview(event.currentTarget) }}
+        onPointerLeave={() => setPreview(null)}
+        onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) showPreview(event.currentTarget) }}
+        onBlur={() => setPreview(null)}
+        aria-describedby={preview ? `tile-preview-${space.id}` : undefined}
+        aria-label={description}
+      >
+        {(place.side === 'top' || place.side === 'left') && bar}
+        <div className="body">
+          {corner ? (
+            <>
+              <span className="corner-icon" aria-hidden="true"><Emblem name={space.kind} /></span>
+              <strong>{corner.label}</strong>
+              <span className="kicker">{corner.detail}</span>
+            </>
+          ) : (
+            <>
+              {!owner && <span className="tile-icon"><Emblem name={space.kind} /></span>}
+              <span className="space-name">{space.shortName}</span>
+              {isOwnable(space) && !owner && <span className="space-price">{formatMoney(space.price)}</span>}
+              {own && own.buildings > 0 && (
+                <span className="buildings">
+                  {own.buildings >= 5 ? <b className="hotel-pip" /> : Array.from({ length: own.buildings }, (_, index) => <i key={index} />)}
+                </span>
+              )}
+              {own?.mortgaged && <span className="mortgage-pip">抵押</span>}
+            </>
+          )}
+        </div>
+        {(place.side === 'bottom' || place.side === 'right') && bar}
+        {badge}
+      </button>
+      {preview && createPortal(
+        <div className="tile-preview" role="tooltip" id={`tile-preview-${space.id}`}
+          style={{
+            left: `clamp(8px, ${preview.left + preview.width / 2 - 120}px, 100vw - 248px)`,
+            ...(preview.top >= 140 ? { bottom: window.innerHeight - preview.top + 6 } : { top: preview.bottom + 6 }),
+          }}>
+          <strong>{space.name}</strong>
+          <PropertySummary game={game} space={space} />
+        </div>,
+        document.body,
+      )}
+    </>
   )
 }
 
@@ -156,6 +205,8 @@ export function BoardView({
   rolling,
   roll,
   celebration,
+  highlight,
+  onClearHighlight,
   onAction,
   onSelect,
 }: {
@@ -165,6 +216,8 @@ export function BoardView({
   rolling: boolean
   roll: ReturnType<typeof readRoll>
   celebration: Celebration | null
+  highlight: string | null
+  onClearHighlight: () => void
   onAction: (action: Action) => void
   onSelect: (id: number) => void
 }) {
@@ -213,13 +266,16 @@ export function BoardView({
 
   return (
     <div className={`board-frame ${isDouble && !rolling && animating ? 'double-impact' : ''}`}>
-      <div className="board" role="group" aria-label="大富翁棋盤">
+      <div className="board" role="group" aria-label="大富翁棋盤"
+        onClick={(event) => { if (!(event.target as Element).closest('button, input')) onClearHighlight() }}>
         {game.players.length > 0 &&
           Array.from({ length: 40 }, (_, id) => (
-            <SpaceTile key={id} space={spaceAt(id)} game={game} positions={positions} onSelect={onSelect} />
+            <SpaceTile key={id} space={spaceAt(id)} game={game} positions={positions} onSelect={onSelect} highlight={highlight}
+              purchaseId={celebration?.purchase && celebration.space === id ? celebration.id : undefined} />
           ))}
         <div className={`board-center ${!animating && (auction || buy || tax || game.phase === 'awaitJail') ? 'has-decision' : ''}`}>
           <CityArt />
+          {highlight && <button type="button" className="btn ghost clear-highlight" onClick={onClearHighlight}>清除地產醒目顯示</button>}
           <div className="table-brand">
             <span className="crest"><HatMark /></span>
             <div className="brand">經典大富翁</div>

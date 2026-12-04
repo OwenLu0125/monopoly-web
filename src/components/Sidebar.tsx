@@ -1,4 +1,4 @@
-import { COLOR_META, isOwnable, spaceAt } from '../game/board'
+import { BOARD, COLOR_META, isOwnable, spaceAt } from '../game/board'
 import { buildingLabel, formatMoney } from '../game/format'
 import {
   buildAllowed,
@@ -9,9 +9,9 @@ import {
   sellAllowed,
   unmortgageAllowed,
 } from '../game/logic'
-import { Piece } from './Artwork'
+import { Piece, PLAYER_COLORS } from './Artwork'
 import { Balance } from './Effects'
-import type { Action, GameState } from '../game/types'
+import type { Action, GameState, Player } from '../game/types'
 import { useEffect, useRef } from 'react'
 
 function actorId(game: GameState): string | null {
@@ -21,10 +21,38 @@ function actorId(game: GameState): string | null {
   return null
 }
 
+function PropertyGroups({ game, player }: { game: GameState; player: Player }) {
+  const groups = new Map<string, { color: string; properties: { id: number; name: string }[] }>()
+  for (const space of BOARD) {
+    if (!isOwnable(space) || game.ownership[space.id]?.ownerId !== player.id) continue
+    const group = space.kind === 'property' ? COLOR_META[space.color]
+      : space.kind === 'railroad' ? { label: '鐵路', hex: '#aabdd4' }
+      : { label: '公用事業', hex: '#70d5d2' }
+    const entry = groups.get(group.label) ?? { color: group.hex, properties: [] }
+    entry.properties.push({ id: space.id, name: space.shortName })
+    groups.set(group.label, entry)
+  }
+
+  return <span className="property-groups" id={`properties-${player.id}`}>
+    {[...groups].map(([label, { color, properties }]) => (
+      <span key={label} className="property-group">
+        <span className="group-label">{label}</span>
+        {properties.map(({ id, name }) => (
+          <span key={id} className="property-chip" style={{ borderInlineStartColor: color }}>
+            {name}{game.ownership[id]?.mortgaged && ' · 抵押'}
+          </span>
+        ))}
+      </span>
+    ))}
+  </span>
+}
+
 export function Sidebar({
   game,
   animating,
   savedAt,
+  highlight,
+  onHighlight,
   onAction,
   onTrade,
   onSelect,
@@ -32,6 +60,8 @@ export function Sidebar({
   game: GameState
   animating: boolean
   savedAt: number | null
+  highlight: string | null
+  onHighlight: (id: string) => void
   onAction: (action: Action) => void
   onTrade: () => void
   onSelect: (id: number) => void
@@ -84,31 +114,34 @@ export function Sidebar({
 
       <section className="panel players-panel">
         <h2>玩家</h2>
+        <p id="ownership-hint" className="hint">選取玩家卡片即可在棋盤上凸顯持有地產。</p>
         <ul className="player-list">
           {game.players.map((player, index) => {
             const active = index === game.currentPlayerIndex && game.phase !== 'gameOver'
             return (
-              <li key={player.id} className={`player-card ${active ? 'is-active' : ''} ${player.bankrupt ? 'is-out' : ''}`}>
-                <div className="player-head">
-                  <Piece token={player.token} />
-                  <div className="player-identity">
-                    <strong>{player.name}</strong>{active && <span className="active-indicator">回合中</span>}
-                    <span className="meta">
-                      {player.isAI ? '電腦' : '人類'}
-                      {player.inJail ? ` · 獄中 ${player.jailAttempts}/3` : ''}
-                      {player.jailCards.length > 0 ? ` · 免獄卡 ${player.jailCards.length}` : ''}
-                      {player.bankrupt ? ' · 破產' : ''}
+              <li key={player.id}>
+                <button type="button"
+                  className={`player-card ${active ? 'is-active' : ''} ${player.bankrupt ? 'is-out' : ''}`}
+                  style={{ borderInlineStartColor: PLAYER_COLORS[player.token] }}
+                  aria-pressed={highlight === player.id}
+                  aria-label={`${player.name}的地產醒目顯示`}
+                  aria-describedby={`player-status-${player.id} properties-${player.id} ownership-hint`}
+                  onClick={() => onHighlight(player.id)}>
+                  <span className="player-head" id={`player-status-${player.id}`}>
+                    <Piece token={player.token} />
+                    <span className="player-identity">
+                      <strong>{player.name}</strong>{active && <span className="active-indicator">回合中</span>}
+                      <span className="meta">
+                        {player.isAI ? '電腦' : '人類'}
+                        {player.inJail ? ` · 獄中 ${player.jailAttempts}/3` : ''}
+                        {player.jailCards.length > 0 ? ` · 免獄卡 ${player.jailCards.length}` : ''}
+                        {player.bankrupt ? ' · 破產' : ''}
+                      </span>
                     </span>
-                  </div>
-                  {player.bankrupt ? <b className="money">—</b> : <Balance amount={player.money} settling={animating} />}
-                </div>
-                <div className="swatches">
-                  {Object.keys(game.ownership).map(Number).filter((id) => game.ownership[id]?.ownerId === player.id).map((id) => {
-                    const space = spaceAt(id)
-                    const tint = space.kind === 'property' ? COLOR_META[space.color].hex : '#7695b3'
-                    return <i key={id} title={space.name} style={{ background: tint }} />
-                  })}
-                </div>
+                    {player.bankrupt ? <b className="money">—</b> : <Balance amount={player.money} settling={animating} />}
+                  </span>
+                  <PropertyGroups game={game} player={player} />
+                </button>
               </li>
             )
           })}
