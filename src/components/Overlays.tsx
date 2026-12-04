@@ -98,7 +98,7 @@ export function GameOverDialog({ game, onAgain }: { game: GameState; onAgain: ()
   const winner = game.winnerId ? playerById(game, game.winnerId) : null
   return (
     <div className="modal-back">
-      <div className="modal" role="dialog" aria-labelledby="over-title">
+      <div className="modal standings-modal" role="dialog" aria-labelledby="over-title">
         <h2 id="over-title">{winner ? `${winner.name} 是最後的大富翁` : '遊戲結束'}</h2>
         <ol className="standings">
           {rows.map((player) => (
@@ -135,8 +135,16 @@ export function TradeDialog({
       <div className="modal-back">
         <div className="modal" role="dialog" aria-labelledby="trade-title">
           <h2 id="trade-title">交易提案</h2>
-          <p>{from.name} 付出：{describe(pending.offerMoney, pending.offerProperties)}</p>
-          <p>{to.name} 付出：{describe(pending.requestMoney, pending.requestProperties)}</p>
+          <dl className="trade-exchange">
+            <div>
+              <dt>{from.name} 付出</dt>
+              <dd>{describe(pending.offerMoney, pending.offerProperties)}</dd>
+            </div>
+            <div>
+              <dt>{to.name} 付出</dt>
+              <dd>{describe(pending.requestMoney, pending.requestProperties)}</dd>
+            </div>
+          </dl>
           {to.isAI ? <p className="hint">電腦正在考慮。</p> : <p>請 {to.name} 決定。</p>}
           {!to.isAI && (
             <div className="action-row">
@@ -223,7 +231,7 @@ function TradeComposer({
 export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onClose }: { title: string; body: string; confirmLabel: string; onConfirm: () => void; onClose: () => void }) {
   return (
     <div className="modal-back" role="presentation" onClick={onClose}>
-      <div className="modal" role="dialog" aria-labelledby="confirm-title" onClick={(event) => event.stopPropagation()}>
+      <div className="modal confirm-modal" role="dialog" aria-labelledby="confirm-title" onClick={(event) => event.stopPropagation()}>
         <h2 id="confirm-title">{title}</h2>
         <p>{body}</p>
         <div className="action-row">

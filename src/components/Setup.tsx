@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { HatMark } from './HatMark'
 import { peekSave } from '../game/storage'
 import { TOKEN_IDS, TOKEN_META } from '../game/tokens'
 import type { NewGameConfig, TokenId } from '../game/types'
@@ -44,69 +45,78 @@ export function Setup({ onStart, onContinue }: { onStart: (config: NewGameConfig
   return (
     <main className="setup-screen">
       <section className="setup-card">
-        <p className="eyebrow">熱座 · 2 到 4 人 · 可加入電腦</p>
-        <h1>經典大富翁</h1>
-        <p className="lede">在同一台裝置上輪流擲骰、買地、蓋房。規則依經典 40 格棋盤，棋局存在這台瀏覽器。</p>
-        {save && (
-          <button type="button" className="btn btn-continue" onClick={onContinue}>
-            繼續上次的棋局 · {save.names} · 第 {save.turn} 回合
-          </button>
-        )}
-        <div className="count-row" role="group" aria-label="玩家人數">
-          {[2, 3, 4].map((value) => (
-            <button key={value} type="button" className={value === count ? 'is-on' : ''} onClick={() => setCountAndPlayers(value)}>
-              {value} 人
+        <div className="setup-intro">
+          <div className="setup-emblem" aria-hidden="true">
+            <span className="crest"><HatMark /></span>
+          </div>
+          <p className="eyebrow">熱座 · 2 到 4 人 · 可加入電腦</p>
+          <h1>經典大富翁</h1>
+          <p className="lede">在同一台裝置上輪流擲骰、買地、蓋房。規則依經典 40 格棋盤，棋局存在這台瀏覽器。</p>
+        </div>
+        <div className="setup-form">
+          {save && (
+            <button type="button" className="btn btn-continue" onClick={onContinue}>
+              繼續上次的棋局 · {save.names} · 第 {save.turn} 回合
             </button>
-          ))}
-        </div>
-        <ul className="setup-players">
-          {players.map((player, index) => (
-            <li key={index}>
-              <input
-                aria-label={`${player.name}的名稱`}
-                value={player.name}
-                maxLength={10}
-                onChange={(event) => setPlayers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))}
-              />
-              <button
-                type="button"
-                className={player.isAI ? 'is-on' : ''}
-                onClick={() => setPlayers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, isAI: !item.isAI } : item))}
-              >
-                {player.isAI ? '電腦' : '人類'}
+          )}
+          <h2>玩家設定</h2>
+          <div className="count-row" role="group" aria-label="玩家人數">
+            {[2, 3, 4].map((value) => (
+              <button key={value} type="button" className={value === count ? 'is-on' : ''} aria-pressed={value === count} onClick={() => setCountAndPlayers(value)}>
+                {value} 人
               </button>
-              <div className="token-pick">
-                {TOKEN_IDS.map((token) => {
-                  const taken = players.some((item, itemIndex) => itemIndex !== index && item.token === token)
-                  return (
-                    <button
-                      key={token}
-                      type="button"
-                      disabled={taken}
-                      className={player.token === token ? 'is-on' : ''}
-                      style={{ background: TOKEN_META[token].color }}
-                      onClick={() => setPlayers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, token } : item))}
-                      aria-label={TOKEN_META[token].label}
-                    >
-                      {TOKEN_META[token].emoji}
-                    </button>
-                  )
-                })}
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="action-row">
-          <button
-            type="button"
-            className="btn btn-roll"
-            onClick={() => onStart({ players: players.map((player) => ({ name: player.name, isAI: player.isAI, token: player.token })) })}
-          >
-            開始遊戲
-          </button>
-          <button type="button" className="btn ghost" onClick={() => setRules(true)}>先看規則</button>
+            ))}
+          </div>
+          <ul className="setup-players">
+            {players.map((player, index) => (
+              <li key={index}>
+                <input
+                  aria-label={`${player.name}的名稱`}
+                  value={player.name}
+                  maxLength={10}
+                  onChange={(event) => setPlayers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))}
+                />
+                <button
+                  type="button"
+                  className={player.isAI ? 'is-on' : ''}
+                  onClick={() => setPlayers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, isAI: !item.isAI } : item))}
+                >
+                  {player.isAI ? '電腦' : '人類'}
+                </button>
+                <div className="token-pick">
+                  {TOKEN_IDS.map((token) => {
+                    const taken = players.some((item, itemIndex) => itemIndex !== index && item.token === token)
+                    return (
+                      <button
+                        key={token}
+                        type="button"
+                        disabled={taken}
+                        className={player.token === token ? 'is-on' : ''}
+                        style={{ background: TOKEN_META[token].color }}
+                        onClick={() => setPlayers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, token } : item))}
+                        aria-label={TOKEN_META[token].label}
+                        aria-pressed={player.token === token}
+                      >
+                        {TOKEN_META[token].emoji}
+                      </button>
+                    )
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="action-row">
+            <button
+              type="button"
+              className="btn btn-roll"
+              onClick={() => onStart({ players: players.map((player) => ({ name: player.name, isAI: player.isAI, token: player.token })) })}
+            >
+              開始遊戲
+            </button>
+            <button type="button" className="btn ghost" onClick={() => setRules(true)}>先看規則</button>
+          </div>
+          <p className="disclaimer">非官方粉絲向作品，與孩之寶（Hasbro）無關。</p>
         </div>
-        <p className="disclaimer">非官方粉絲向作品，與孩之寶（Hasbro）無關。</p>
       </section>
       {rules && <RulesInline onClose={() => setRules(false)} />}
     </main>
