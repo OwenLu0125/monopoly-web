@@ -20,6 +20,7 @@ import {
   calculateRent,
   canCoverDebt,
   currentPlayer,
+  describeTradeSwap,
   evaluateTrade,
   incomeTaxAmounts,
   livingPlayers,
@@ -573,6 +574,15 @@ function startAuction(state: GameState, spaceId: number): GameState {
   })
 }
 
+function transferJailCard(state: GameState, fromId: string, toId: string): GameState {
+  const from = playerById(state, fromId)
+  const card = from.jailCards[0]
+  if (!card) return state
+  let next = patchPlayer(state, fromId, { jailCards: from.jailCards.slice(1) })
+  next = patchPlayer(next, toId, { jailCards: [...playerById(next, toId).jailCards, card] })
+  return next
+}
+
 function applyTrade(state: GameState, offer: TradeOffer): GameState {
   const from = playerById(state, offer.fromId)
   const to = playerById(state, offer.toId)
@@ -580,7 +590,11 @@ function applyTrade(state: GameState, offer: TradeOffer): GameState {
   next = patchPlayer(next, to.id, { money: to.money - offer.requestMoney + offer.offerMoney })
   for (const id of offer.offerProperties) next = giveProperty(next, id, to.id, true)
   for (const id of offer.requestProperties) next = giveProperty(next, id, from.id, true)
-  return { ...pushLog(next, `${from.name} 與 ${to.name} 完成交易`, 'good'), pending: null }
+  if (offer.offerJailCard) next = transferJailCard(next, from.id, to.id)
+  if (offer.requestJailCard) next = transferJailCard(next, to.id, from.id)
+  const swap = describeTradeSwap(state, offer)
+  const accepted = to.isAI ? `，${to.name} 接受` : ''
+  return { ...pushLog(next, `${swap.sentence}${accepted}`, 'good'), pending: null }
 }
 
 function canDevelop(state: GameState): boolean {
@@ -713,7 +727,7 @@ function reduce(state: GameState, action: Action, rng: () => number): GameState 
       if (!evaluateTrade(state, offer).ok) return state
       const to = playerById(state, offer.toId)
       return {
-        ...pushLog(state, `${currentPlayer(state).name} 向 ${to.name} 提案交易`, 'money'),
+        ...pushLog(state, `${currentPlayer(state).name} 向 ${to.name} 提案交易：${describeTradeSwap(state, offer).sentence}`, 'money'),
         pending: { type: 'trade', offer },
         phase: 'awaitTrade',
       }
@@ -721,16 +735,21 @@ function reduce(state: GameState, action: Action, rng: () => number): GameState 
     case 'ACCEPT_TRADE': {
       const pending = state.pending
       if (pending?.type !== 'trade') return state
-      if (!evaluateTrade(state, pending.offer).ok) return { ...state, pending: null }
+      const verdict = evaluateTrade(state, pending.offer)
+      if (!verdict.ok) return { ...pushLog(state, `交易無法完成：${verdict.reason}`, 'bad'), pending: null }
       return applyTrade(state, pending.offer)
     }
     case 'REJECT_TRADE':
     case 'CANCEL_TRADE': {
       if (state.pending?.type !== 'trade') return state
       const offer = state.pending.offer
-      const verb = action.type === 'CANCEL_TRADE' ? '收回交易提案' : '拒絕交易'
-      const who = action.type === 'CANCEL_TRADE' ? playerById(state, offer.fromId) : playerById(state, offer.toId)
-      return { ...pushLog(state, `${who.name}${verb}`), pending: null }
+      if (action.type === 'CANCEL_TRADE') {
+        const who = playerById(state, offer.fromId)
+        return { ...pushLog(state, `${who.name} 收回交易提案`), pending: null }
+      }
+      const who = playerById(state, offer.toId)
+      const reason = 'reason' in action && action.reason ? `：${action.reason}` : ''
+      return { ...pushLog(state, `${who.name} 拒絕${reason || '了這筆交易'}`), pending: null }
     }
     default:
       return state

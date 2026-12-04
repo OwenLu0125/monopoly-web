@@ -113,8 +113,8 @@ export function TradeDialog({
   if (pending) {
     const from = playerById(game, pending.fromId)
     const to = playerById(game, pending.toId)
-    const describe = (money: number, ids: number[]) => {
-      const parts = [money > 0 ? formatMoney(money) : null, ...ids.map((id) => spaceAt(id).name)].filter(Boolean)
+    const describe = (money: number, ids: number[], jailCard?: boolean) => {
+      const parts = [money > 0 ? formatMoney(money) : null, ...ids.map((id) => spaceAt(id).name), jailCard ? '免獄卡' : null].filter(Boolean)
       return parts.length > 0 ? parts.join('、') : '無'
     }
     return (
@@ -123,11 +123,11 @@ export function TradeDialog({
         <dl className="trade-exchange">
           <div>
             <dt>{from.name} 付出</dt>
-            <dd>{describe(pending.offerMoney, pending.offerProperties)}</dd>
+            <dd>{describe(pending.offerMoney, pending.offerProperties, pending.offerJailCard)}</dd>
           </div>
           <div>
             <dt>{to.name} 付出</dt>
-            <dd>{describe(pending.requestMoney, pending.requestProperties)}</dd>
+            <dd>{describe(pending.requestMoney, pending.requestProperties, pending.requestJailCard)}</dd>
           </div>
         </dl>
         {to.isAI ? <p className="hint">電腦正在考慮。</p> : <p>請 {to.name} 決定。</p>}
@@ -162,8 +162,10 @@ function TradeComposer({
   const [requestMoney, setRequestMoney] = useState(0)
   const [offerProperties, setOfferProperties] = useState<number[]>([])
   const [requestProperties, setRequestProperties] = useState<number[]>([])
+  const [offerJailCard, setOfferJailCard] = useState(false)
+  const [requestJailCard, setRequestJailCard] = useState(false)
   if (!me) return null
-  const offer: TradeOffer = { fromId: me.id, toId, offerMoney, requestMoney, offerProperties, requestProperties }
+  const offer: TradeOffer = { fromId: me.id, toId, offerMoney, requestMoney, offerProperties, requestProperties, offerJailCard, requestJailCard }
   const verdict = toId ? evaluateTrade(game, offer) : { ok: false as const, reason: '請選擇對象' }
   const mine = Object.keys(game.ownership).map(Number).filter((id) => game.ownership[id]?.ownerId === me.id)
   const theirs = Object.keys(game.ownership).map(Number).filter((id) => game.ownership[id]?.ownerId === toId)
@@ -175,7 +177,7 @@ function TradeComposer({
       <h2 id="compose-title">提案交易</h2>
       <label>
         對象
-        <select value={toId} onChange={(event) => { setToId(event.target.value); setRequestProperties([]) }}>
+        <select value={toId} onChange={(event) => { setToId(event.target.value); setRequestProperties([]); setRequestJailCard(false) }}>
           {others.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}
         </select>
       </label>
@@ -203,6 +205,22 @@ function TradeComposer({
           </button>
         ))}
       </div>
+      {(me.jailCards.length > 0 || (toId && playerById(game, toId).jailCards.length > 0)) && (
+        <div className="trade-jail">
+          {me.jailCards.length > 0 && (
+            <label className="trade-check">
+              <input type="checkbox" checked={offerJailCard} onChange={(event) => setOfferJailCard(event.target.checked)} />
+              附上我的免獄卡
+            </label>
+          )}
+          {toId && playerById(game, toId).jailCards.length > 0 && (
+            <label className="trade-check">
+              <input type="checkbox" checked={requestJailCard} onChange={(event) => setRequestJailCard(event.target.checked)} />
+              要求對方的免獄卡
+            </label>
+          )}
+        </div>
+      )}
       <p className={verdict.ok ? 'hint good-text' : 'hint'}>{verdict.ok ? '這筆交易可以提出。' : verdict.reason}</p>
       <div className="action-row">
         <button type="button" className="btn" disabled={!verdict.ok} onClick={() => onAction({ type: 'PROPOSE_TRADE', offer })}>送出</button>
