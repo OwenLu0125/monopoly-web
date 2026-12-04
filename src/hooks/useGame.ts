@@ -93,7 +93,7 @@ export function useGame() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || event.repeat || document.querySelector('[role=dialog], dialog[open]')) return
+      if (event.code !== 'Space' || event.repeat || document.querySelector('[role=dialog]:not([aria-modal=false]), dialog[open]')) return
       const target = event.target
       if (target instanceof HTMLButtonElement || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return
       if (!game || animatingRef.current) return

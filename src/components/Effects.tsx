@@ -43,10 +43,14 @@ export function Balance({ amount, settling }: { amount: number; settling: boolea
 
   return <b className="money" aria-label={formatMoney(amount)}>
     <span aria-hidden="true">{formatMoney(value)}</span>
-    {change.amount !== 0 && <span key={change.id} aria-hidden="true" className={`balance-pop ${change.amount > 0 ? 'gain' : 'loss'}`}>
-      {change.amount > 0 ? '+' : '−'}{formatMoney(Math.abs(change.amount))}
-    </span>}
+    {change.amount !== 0 && <MoneyPopup key={change.id} amount={change.amount} />}
   </b>
+}
+
+export function MoneyPopup({ amount }: { amount: number }) {
+  return <span aria-hidden="true" className={`balance-pop ${amount > 0 ? 'gain' : 'loss'}`}>
+    {amount > 0 ? '+' : '−'}{formatMoney(Math.abs(amount))}
+  </span>
 }
 
 const colors = ['#f6ca78', '#83efe0', '#fcac87', '#f9f0d3']

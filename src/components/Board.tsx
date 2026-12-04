@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { COLOR_META, isOwnable, spaceAt, spaceGrid } from '../game/board'
+import { COLOR_META, isOwnable, mortgageValue, spaceAt, spaceGrid, unmortgageCost } from '../game/board'
 import { incomeTaxAmounts } from '../game/logic'
 import { formatMoney } from '../game/format'
 import type { Action, GameState, Player, Space } from '../game/types'
@@ -9,9 +9,11 @@ import { Dice } from './Dice'
 import { HatMark } from './HatMark'
 import { CityArt, Emblem, Piece, PLAYER_COLORS } from './Artwork'
 import { PropertySummary } from './PropertySummary'
-import { Burst } from './Effects'
+import { Burst, MoneyPopup } from './Effects'
 import { reduceMotion } from '../hooks/feedback'
 import type { Celebration, readRoll } from '../hooks/feedback'
+import { humanManagingActorId, tileActionReason } from '../game/tileActions'
+import { TilePanel } from './TilePanel'
 
 const CORNERS = {
   go: { label: '起點', detail: '領 $200' },
@@ -30,6 +32,9 @@ function SpaceTile({
   positions,
   highlight,
   purchaseId,
+  selected,
+  panelOpen,
+  manager,
   onSelect,
 }: {
   space: Space
@@ -37,12 +42,15 @@ function SpaceTile({
   positions: Record<string, number>
   highlight: string | null
   purchaseId?: number
-  onSelect: (id: number) => void
+  selected: boolean
+  panelOpen: boolean
+  manager: string | null
+  onSelect: (id: number, tile: HTMLButtonElement) => void
 }) {
   const [preview, setPreview] = useState<DOMRect | null>(null)
   const place = spaceGrid(space.id)
   function showPreview(tile: HTMLButtonElement) {
-    if (isOwnable(space) && window.matchMedia('(hover: hover)').matches) setPreview(tile.getBoundingClientRect())
+    if (!panelOpen && isOwnable(space) && window.matchMedia('(hover: hover)').matches) setPreview(tile.getBoundingClientRect())
   }
 
   useEffect(() => {
@@ -59,6 +67,28 @@ function SpaceTile({
     }
   }, [preview])
   const own = isOwnable(space) ? game.ownership[space.id] : undefined
+  const previous = useRef(own)
+  const [feedback, setFeedback] = useState<{ id: number; amount: number; build: boolean } | null>(null)
+  useLayoutEffect(() => {
+    const before = previous.current
+    previous.current = own
+    if (!before?.ownerId || before.ownerId !== own?.ownerId || !isOwnable(space)) return
+    const buildingChange = own.buildings - before.buildings
+    const buildingCash = space.kind === 'property'
+      ? -buildingChange * space.houseCost * (buildingChange < 0 ? 0.5 : 1)
+      : 0
+    const mortgageCash = own.mortgaged === before.mortgaged ? 0
+      : own.mortgaged ? mortgageValue(space.price) : -unmortgageCost(space.price)
+    const amount = buildingCash + mortgageCash
+    if (amount) setFeedback({ id: game.logSeq, amount, build: buildingChange > 0 })
+  }, [own, space, game.logSeq])
+
+  useEffect(() => {
+    if (!feedback) return
+    const timer = window.setTimeout(() => setFeedback(null), 1400)
+    return () => window.clearTimeout(timer)
+  }, [feedback])
+
   const owner = own?.ownerId ? game.players.find((player) => player.id === own.ownerId) : undefined
   const color = space.kind === 'property' ? COLOR_META[space.color] : undefined
   const here = playersAt(game, positions, space.id)
@@ -68,12 +98,19 @@ function SpaceTile({
   const emphasis = highlight ? owner?.id === highlight ? 'owner-highlight' : 'owner-dim' : ''
   const corner = space.kind in CORNERS ? CORNERS[space.kind as keyof typeof CORNERS] : null
   const buildingDescription = own?.buildings && (own.buildings >= 5 ? '旅館' : `${own.buildings}棟房屋`)
+  const marks = manager && manager === owner?.id ? [
+    space.kind === 'property' && tileActionReason(game, manager, space.id, 'BUILD') === null && { symbol: '+', label: '可興建' },
+    space.kind === 'property' && tileActionReason(game, manager, space.id, 'SELL_BUILDING') === null && { symbol: '−', label: '可賣房' },
+    tileActionReason(game, manager, space.id, 'MORTGAGE') === null && { symbol: '▤', label: '可抵押' },
+    tileActionReason(game, manager, space.id, 'UNMORTGAGE') === null && { symbol: '↶', label: '可贖回' },
+  ].filter((mark) => mark !== false) : []
   const description = [
     space.name,
     isOwnable(space) && formatMoney(space.price),
     owner && `${owner.name}持有`,
     own?.mortgaged && '抵押中',
     buildingDescription,
+    ...marks.map(({ label }) => label),
     ...here.map((player) => player.name),
   ].filter(Boolean).join('，')
   const badge = owner && (
@@ -85,18 +122,21 @@ function SpaceTile({
     <>
       <button
         type="button"
-        className={`space side-${place.side} kind-${space.kind} ${owner ? 'is-owned' : ''} ${own?.mortgaged ? 'is-mortgaged' : ''} ${emphasis} ${here.length ? 'has-pieces' : ''} ${isCurrent ? 'is-current' : ''}`}
+        className={`space ${selected ? 'tile-selected' : ''} ${marks.length ? 'tile-actionable' : ''} side-${place.side} kind-${space.kind} ${owner ? 'is-owned' : ''} ${own?.mortgaged ? 'is-mortgaged' : ''} ${emphasis} ${here.length ? 'has-pieces' : ''} ${isCurrent ? 'is-current' : ''}`}
         style={{
           gridColumn: place.gridColumn,
           gridRow: place.gridRow,
           '--owner-color': owner && PLAYER_COLORS[owner.token],
         } as CSSProperties}
-        onClick={() => { setPreview(null); onSelect(space.id) }}
+        onClick={(event) => { setPreview(null); onSelect(space.id, event.currentTarget) }}
         onPointerEnter={(event) => { if (event.pointerType === 'mouse') showPreview(event.currentTarget) }}
         onPointerLeave={() => setPreview(null)}
         onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) showPreview(event.currentTarget) }}
         onBlur={() => setPreview(null)}
-        aria-describedby={preview ? `tile-preview-${space.id}` : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={isOwnable(space) ? selected : undefined}
+        aria-controls={selected ? 'tile-panel' : undefined}
+        aria-describedby={!panelOpen && preview ? `tile-preview-${space.id}` : undefined}
         aria-label={description}
       >
         {(place.side === 'top' || place.side === 'left') && bar}
@@ -113,7 +153,7 @@ function SpaceTile({
               <span className="space-name">{space.shortName}</span>
               {isOwnable(space) && !owner && <span className="space-price">{formatMoney(space.price)}</span>}
               {own && own.buildings > 0 && (
-                <span className="buildings">
+                <span key={own.buildings} className={`buildings ${feedback?.build ? 'buildings-pop' : ''}`}>
                   {own.buildings >= 5 ? <b className="hotel-pip" /> : Array.from({ length: own.buildings }, (_, index) => <i key={index} />)}
                 </span>
               )}
@@ -123,8 +163,10 @@ function SpaceTile({
         </div>
         {(place.side === 'bottom' || place.side === 'right') && bar}
         {badge}
+        {marks.length > 0 && <span className="tile-action-marks" aria-hidden="true">{marks.map(({ symbol }) => symbol).join(' ')}</span>}
+        {feedback && <span className="tile-feedback" key={feedback.id}><MoneyPopup amount={feedback.amount} /></span>}
       </button>
-      {preview && createPortal(
+      {!panelOpen && preview && createPortal(
         <div className="tile-preview" role="tooltip" id={`tile-preview-${space.id}`}
           style={{
             left: `clamp(8px, ${preview.left + preview.width / 2 - 120}px, 100vw - 248px)`,
@@ -209,6 +251,7 @@ export function BoardView({
   onClearHighlight,
   onAction,
   onSelect,
+  onTrade,
 }: {
   game: GameState
   positions: Record<string, number>
@@ -220,11 +263,33 @@ export function BoardView({
   onClearHighlight: () => void
   onAction: (action: Action) => void
   onSelect: (id: number) => void
+  onTrade: (partner: string) => void
 }) {
   const current = game.players[game.currentPlayerIndex]
   const humanTurn = Boolean(current && !current.isAI)
   const pending = game.pending
   const mover = game.players.find(({ id }) => id === game.lastMove?.playerId)
+  const [selection, setSelection] = useState<{ id: number; anchor: HTMLButtonElement } | null>(null)
+  const [manageMode, setManageMode] = useState(false)
+  const manager = humanManagingActorId(game, animating)
+  const selectedSpace = selection ? spaceAt(selection.id) : null
+  const closePanel = useCallback((restoreFocus: boolean) => {
+    if (restoreFocus) selection?.anchor.focus({ preventScroll: true })
+    setSelection(null)
+  }, [selection])
+
+  useLayoutEffect(() => {
+    if (animating || game.phase === 'gameOver') closePanel(false)
+  }, [animating, game.phase, closePanel])
+
+  function selectTile(id: number, anchor: HTMLButtonElement) {
+    if (!isOwnable(spaceAt(id))) {
+      closePanel(false)
+      onSelect(id)
+    } else if (selection?.id === id) closePanel(true)
+    else setSelection({ id, anchor })
+  }
+
   const [bid, setBid] = useState(10)
   const [cardHidden, setCardHidden] = useState(0)
   const [revealedCard, setRevealedCard] = useState(0)
@@ -266,11 +331,16 @@ export function BoardView({
 
   return (
     <div className={`board-frame ${isDouble && !rolling && animating ? 'double-impact' : ''}`}>
+      <div className="board-tools">
+        <button type="button" className="btn ghost" aria-pressed={manageMode} disabled={!manager}
+          onClick={() => setManageMode((enabled) => !enabled)}>管理地產</button>
+      </div>
       <div className="board" role="group" aria-label="大富翁棋盤"
         onClick={(event) => { if (!(event.target as Element).closest('button, input')) onClearHighlight() }}>
         {game.players.length > 0 &&
           Array.from({ length: 40 }, (_, id) => (
-            <SpaceTile key={id} space={spaceAt(id)} game={game} positions={positions} onSelect={onSelect} highlight={highlight}
+            <SpaceTile key={id} space={spaceAt(id)} game={game} positions={positions} onSelect={selectTile} highlight={highlight}
+              selected={selection?.id === id} panelOpen={selection !== null} manager={manageMode ? manager : null}
               purchaseId={celebration?.purchase && celebration.space === id ? celebration.id : undefined} />
           ))}
         <div className={`board-center ${!animating && (auction || buy || tax || game.phase === 'awaitJail') ? 'has-decision' : ''}`}>
@@ -372,6 +442,10 @@ export function BoardView({
         )}
       </div>
       {celebration && game.phase !== 'gameOver' && <div className="table-toast" key={celebration.id} role="status">{celebration.label}</div>}
+      {selection && selectedSpace && isOwnable(selectedSpace) && (
+        <TilePanel game={game} space={selectedSpace} anchor={selection.anchor} animating={animating}
+          onAction={onAction} onTrade={onTrade} onClose={closePanel} />
+      )}
       {showCard && <CardDraw key={showCard.drawId} card={showCard} onClose={() => setCardHidden(showCard.drawId)} />}
     </div>
   )
