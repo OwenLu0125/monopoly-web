@@ -1,23 +1,25 @@
 # 經典大富翁
 
-![棋盤與側欄](docs/gameplay.png)
+**繁體中文** · [English](README.en.md)
 
-在瀏覽器裡玩的經典 40 格大富翁。兩到四個人用同一台裝置輪流操作，也可以把其中幾位交給電腦。沒有伺服器，棋局存在這台瀏覽器的 `localStorage`。
+[線上遊玩](https://owenlu0125.github.io/monopoly-web/)
+
+在瀏覽器裡玩的經典 40 格大富翁，支援繁體中文和英文。每局有 2 到 4 位玩家，人類玩家共用同一台裝置，也可以讓電腦加入。棋局會自動存在這台瀏覽器。
+
+![棋盤與玩家側欄](docs/gameplay.png)
 
 這是非官方的粉絲向作品，與孩之寶（Hasbro）無關。大富翁／Monopoly 為其權利人所有的商標。
 
-## Language / 語言
+## 切換語言
 
-Select **English** in player setup or during a game. The browser remembers your language choice, and you can switch back with **繁體中文**.
-
-可在玩家設定或遊戲中切換語言，瀏覽器會記住選擇。
+可在玩家設定或遊戲上方選擇 **English** 或 **繁體中文**。瀏覽器會記住選擇，切換語言時可以繼續目前的棋局。
 
 ## 本地執行
 
 需要 Node.js 20 以上。
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -38,7 +40,7 @@ npm run test:layout
 
 ## 部署到 GitHub Pages
 
-`.github/workflows/ci.yml` 會在推上 `main` 時跑測試、建置，並用 GitHub Actions 部署。
+[CI 工作流程](.github/workflows/ci.yml) 會在 PR 與推送到 `main` 時執行測試和建置。只有推送到 `main` 時會部署到 GitHub Pages。
 
 到儲存庫的 **Settings → Pages → Build and deployment**，把 Source 設成 **GitHub Actions**。第一次推上 `main` 後，網站會出現在 `https://<帳號>.github.io/monopoly-web/`。靜態檔使用相對路徑，子路徑站台也可以開。
 
@@ -54,7 +56,7 @@ npm run test:layout
 8. 擲出雙骰可以再擲一次。同一個回合連續三次雙骰，立刻進監獄。走到「前往監獄」或抽到進監卡也一樣，而且不領起點的 $200。
 9. 在監獄可以付 $50、使用免獄卡，或試著擲出雙骰。三次都沒有雙骰，就付 $50 再依該次點數移動。
 10. 所得稅可以選 $200，或總資產的 10%。奢侈稅是 $75。免費停車沒有獎金。
-11. 輪到你、而且還沒停在購買或拍賣時，可以提案交易現金和沒蓋房的地產。
+11. 輪到你且沒有待處理的決定時，可以提案交易現金、未蓋房的地產或免獄卡。
 12. 付不出欠款就破產。欠另一位玩家時，現金和地產交給對方；欠銀行時，資產收回銀行。只剩一位玩家，遊戲結束。
 
-棋局每一步都會自動存檔。重新整理頁面會從上次的局面繼續。按「新遊戲」會清掉這份存檔。
+棋局每一步都會自動存檔。重新整理頁面後，選 **繼續上次的棋局** 即可接著玩。確認開始新遊戲會清掉這份存檔。
