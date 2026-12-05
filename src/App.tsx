@@ -5,7 +5,7 @@ import { ConfirmDialog, DeedDialog, GameOverDialog, RulesDialog, TradeDialog } f
 import { Setup } from './components/Setup'
 import { Sidebar } from './components/Sidebar'
 import { loadGame } from './game/storage'
-import { Emblem, Piece, PLAYER_COLORS } from './components/Artwork'
+import { Emblem, PlayerMarker, PLAYER_COLORS } from './components/Artwork'
 import { useSound } from './hooks/sound'
 import { useCelebrations } from './hooks/feedback'
 import { useGame } from './hooks/useGame'
@@ -59,7 +59,8 @@ export function App() {
         </div>
         {current && game.phase !== 'gameOver' && (
           <span className="turn-pill" style={{ borderColor: PLAYER_COLORS[current.token] }}>
-            <Piece token={current.token} /> {current.isAI ? t('%0 的電腦回合', current.name) : t('請 %0 操作', current.name)}
+            <PlayerMarker token={current.token} number={game.currentPlayerIndex + 1} />
+            {current.isAI ? t('%0 的電腦回合', current.name) : t('請 %0 操作', current.name)}
           </span>
         )}
         <div className="action-row">

@@ -34,8 +34,15 @@ export const PLAYER_COLORS: Record<TokenId, string> = {
   ship: '#8629aa',
 }
 
-export function Piece({ token }: { token: TokenId }) {
-  return <span aria-hidden="true" className="piece" style={{ '--piece-color': PLAYER_COLORS[token] } as CSSProperties}><Emblem name={token} /></span>
+export function PlayerMarker({ token, number }: { token: TokenId; number: number }) {
+  return <span className="player-marker" aria-hidden="true" style={{ backgroundColor: PLAYER_COLORS[token] }}>{number}</span>
+}
+
+export function Piece({ token, number }: { token: TokenId; number?: number }) {
+  return <span aria-hidden="true" className="piece" style={{ '--piece-color': PLAYER_COLORS[token] } as CSSProperties}>
+    <Emblem name={token} />
+    {number !== undefined && <PlayerMarker token={token} number={number} />}
+  </span>
 }
 
 export function CityArt() {
