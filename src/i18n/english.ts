@@ -134,6 +134,7 @@ export const english: Readonly<Record<string, string>> = {
   '自動籌款': 'Raise funds automatically',
   '宣告破產': 'Declare bankruptcy',
   '玩家': 'Players',
+  '%0 號玩家：%1': 'Player %0: %1',
   '選取玩家卡片即可在棋盤上凸顯持有地產。': 'Select a player card to highlight their properties on the board.',
   '%0的地產醒目顯示': 'Highlight properties owned by %0',
   '回合中': 'Current turn',

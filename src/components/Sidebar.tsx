@@ -116,7 +116,7 @@ export function Sidebar({
                   aria-describedby={`player-status-${player.id} properties-${player.id} ownership-hint`}
                   onClick={() => onHighlight(player.id)}>
                   <span className="player-head" id={`player-status-${player.id}`}>
-                    <Piece token={player.token} />
+                    <Piece token={player.token} number={index + 1} />
                     <span className="player-identity">
                       <strong>{player.name}</strong>{active && <span className="active-indicator">{t('回合中')}</span>}
                       <span className="meta">
