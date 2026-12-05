@@ -2,7 +2,7 @@ import { useLanguage } from '../i18n/Language'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { COLOR_META, SPACE, isOwnable, mortgageValue, spaceAt, spaceGrid, unmortgageCost } from '../game/board'
+import { COLOR_META, SPACE, isOwnable, spaceAt, spaceGrid } from '../game/board'
 import { incomeTaxAmounts } from '../game/logic'
 import { formatMoney } from '../game/format'
 import type { Action, GameState, Player, Space } from '../game/types'
@@ -10,11 +10,12 @@ import { Dice } from './Dice'
 import { HatMark } from './HatMark'
 import { CityArt, Emblem, PlayerMarker, PLAYER_COLORS } from './Artwork'
 import { PropertySummary } from './PropertySummary'
-import { Burst, MoneyPopup } from './Effects'
+import { Burst } from './Effects'
 import { reduceMotion } from '../hooks/feedback'
 import type { Celebration, readRoll } from '../hooks/feedback'
 import { humanManagingActorId, tileActionReason } from '../game/tileActions'
 import { TilePanel } from './TilePanel'
+import { separateBoardMarkers } from './boardMarkerLayout'
 
 const CORNERS = {
   go: { label: '起點', detail: '領 $200' },
@@ -23,7 +24,7 @@ const CORNERS = {
   goToJail: { label: '進監獄', detail: '不領錢' },
 } as const
 
-const compactBoardQuery = '(max-width: 540px)'
+const compactBoardQuery = '(max-width: 640px)'
 
 function subscribeToCompactBoard(onChange: () => void) {
   const query = window.matchMedia(compactBoardQuery)
@@ -37,9 +38,7 @@ function isCompactBoard() {
 
 // The full English names remain in the space labels and property details.
 const COMPACT_SPACE_NAMES: Partial<Record<number, string>> = {
-  [SPACE.community1]: 'Chest',
-  [SPACE.community2]: 'Chest',
-  [SPACE.community3]: 'Chest',
+  [SPACE.community1]: 'CC',
   [SPACE.baltic]: 'Balt. Ave.',
   [SPACE.chance1]: 'Ch.',
   [SPACE.chance2]: 'Ch.',
@@ -121,26 +120,19 @@ function SpaceTile({
   }, [preview])
   const own = isOwnable(space) ? game.ownership[space.id] : undefined
   const previous = useRef(own)
-  const [feedback, setFeedback] = useState<{ id: number; amount: number; build: boolean } | null>(null)
+  const [changed, setChanged] = useState(false)
   useLayoutEffect(() => {
     const before = previous.current
     previous.current = own
-    if (!before?.ownerId || before.ownerId !== own?.ownerId || !isOwnable(space)) return
-    const buildingChange = own.buildings - before.buildings
-    const buildingCash = space.kind === 'property'
-      ? -buildingChange * space.houseCost * (buildingChange < 0 ? 0.5 : 1)
-      : 0
-    const mortgageCash = own.mortgaged === before.mortgaged ? 0
-      : own.mortgaged ? mortgageValue(space.price) : -unmortgageCost(space.price)
-    const amount = buildingCash + mortgageCash
-    if (amount) setFeedback({ id: game.logSeq, amount, build: buildingChange > 0 })
-  }, [own, space, game.logSeq])
+    if (!before?.ownerId || before.ownerId !== own?.ownerId) return
+    if (before.buildings !== own.buildings || before.mortgaged !== own.mortgaged) setChanged(true)
+  }, [own])
 
   useEffect(() => {
-    if (!feedback) return
-    const timer = window.setTimeout(() => setFeedback(null), 1400)
+    if (!changed) return
+    const timer = window.setTimeout(() => setChanged(false), 700)
     return () => window.clearTimeout(timer)
-  }, [feedback])
+  }, [changed])
 
   const owner = own?.ownerId ? game.players.find((player) => player.id === own.ownerId) : undefined
   const color = space.kind === 'property' ? COLOR_META[space.color] : undefined
@@ -150,9 +142,8 @@ function SpaceTile({
   const isCurrent = game.phase !== 'gameOver' && here.some((player) => player.id === current?.id)
   const emphasis = highlight ? owner?.id === highlight ? 'owner-highlight' : 'owner-dim' : ''
   const corner = space.kind in CORNERS ? CORNERS[space.kind as keyof typeof CORNERS] : null
-  const spaceLabel = compact && language === 'en'
-    ? COMPACT_SPACE_NAMES[space.id] ?? t(space.shortName)
-    : t(space.shortName)
+  const shortLabel = language === 'en' && space.kind === 'community' ? t('命運（棋格）') : t(space.shortName)
+  const spaceLabel = compact && language === 'en' ? COMPACT_SPACE_NAMES[space.id] ?? shortLabel : shortLabel
   const buildingDescription = own?.buildings && (own.buildings >= 5 ? t('旅館') : t('%0棟房屋', own.buildings))
   const marks = manager && manager === owner?.id ? [
     space.kind === 'property' && tileActionReason(game, manager, space.id, 'BUILD') === null && { symbol: '+', label: t('可興建') },
@@ -178,7 +169,8 @@ function SpaceTile({
     <>
       <button
         type="button"
-        className={`space ${selected ? 'tile-selected' : ''} ${marks.length ? 'tile-actionable' : ''} side-${place.side} kind-${space.kind} ${owner ? 'is-owned' : ''} ${own?.mortgaged ? 'is-mortgaged' : ''} ${emphasis} ${isCurrent ? 'is-current' : ''}`}
+        data-space={space.id}
+        className={`space ${selected ? 'tile-selected' : ''} ${marks.length ? 'tile-actionable' : ''} side-${place.side} kind-${space.kind} ${owner ? 'is-owned' : ''} ${own?.mortgaged ? 'is-mortgaged' : ''} ${emphasis} ${isCurrent ? 'is-current' : ''} ${changed ? 'tile-changed' : ''}`}
         style={{
           gridColumn: place.gridColumn,
           gridRow: place.gridRow,
@@ -205,22 +197,24 @@ function SpaceTile({
             </>
           ) : (
             <>
-              {!owner && <span className="tile-icon"><Emblem name={space.kind} /></span>}
-              <span className="space-name">{spaceLabel}</span>
-              {isOwnable(space) && !owner && <span className="space-price">{formatMoney(space.price)}</span>}
-              {own && own.buildings > 0 && (
-                <span key={own.buildings} className={`buildings ${feedback?.build ? 'buildings-pop' : ''}`}>
-                  {own.buildings >= 5 ? <b className="hotel-pip" /> : Array.from({ length: own.buildings }, (_, index) => <i key={index} />)}
-                </span>
-              )}
-              {own?.mortgaged && <span className="mortgage-pip">{t('抵押')}</span>}
+              <div className="tile-symbols" aria-hidden="true">
+                {badge ?? <span className="tile-icon"><Emblem name={space.kind} /></span>}
+                {marks.length > 0 && <span className="tile-action-marks">{marks.map(({ symbol }) => symbol).join(' ')}</span>}
+              </div>
+              <div className="tile-copy">
+                <span className="space-name">{spaceLabel}</span>
+                {isOwnable(space) && !owner && <span className="space-price">{formatMoney(space.price)}</span>}
+                {own && own.buildings > 0 && (
+                  <span className="buildings">
+                    {own.buildings >= 5 ? <b className="hotel-pip" /> : Array.from({ length: own.buildings }, (_, index) => <i key={index} />)}
+                  </span>
+                )}
+                {own?.mortgaged && <span className="mortgage-pip">{compact && language === 'en' ? t('抵押（棋格）') : t('抵押')}</span>}
+              </div>
             </>
           )}
         </div>
         {(place.side === 'bottom' || place.side === 'right') && bar}
-        {badge}
-        {marks.length > 0 && <span className="tile-action-marks" aria-hidden="true">{marks.map(({ symbol }) => symbol).join(' ')}</span>}
-        {feedback && <span className="tile-feedback" key={feedback.id}><MoneyPopup amount={feedback.amount} /></span>}
       </button>
       {!panelOpen && preview && createPortal(
         <div className="tile-preview" role="tooltip" id={`tile-preview-${space.id}`}
@@ -257,14 +251,14 @@ function BoardPiece({ player, number, position, slot, count, moving, active }: {
     const dy = from.y - point.y
     const neighboring = [1, 39].includes(Math.abs(from.position - position))
     const arc = neighboring ? 9 : 20
-    const hop = node.animate([
+    const hop = node.firstElementChild?.animate([
       { transform: `translate(${dx}px, ${dy}px) scale(1.16,.84)` },
       { offset: .48, transform: `translate(${dx * .5}px, ${dy * .5 - arc}px) scale(.87,1.15)` },
       { offset: .77, transform: 'translateY(1px) scale(1.18,.79)' },
       { offset: .9, transform: 'translateY(-3px) scale(.95,1.06)' },
       { transform: 'none' },
     ], { duration: neighboring ? 101 : 150, easing: 'cubic-bezier(.25,.3,.45,1)' })
-    return () => hop.cancel()
+    return () => hop?.cancel()
   }, [position, slot, moving])
 
   const twoColumns = place.side === 'corner' || count > 2
@@ -334,6 +328,17 @@ export function BoardView({
   const humanTurn = Boolean(current && !current.isAI)
   const pending = game.pending
   const mover = game.players.find(({ id }) => id === game.lastMove?.playerId)
+  const boardRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (boardRef.current) separateBoardMarkers(boardRef.current)
+  }, [positions, game.players])
+  useLayoutEffect(() => {
+    const board = boardRef.current
+    if (!board) return
+    const observer = new ResizeObserver(() => separateBoardMarkers(board))
+    observer.observe(board)
+    return () => observer.disconnect()
+  }, [])
   const [selection, setSelection] = useState<{ id: number; anchor: HTMLButtonElement } | null>(null)
   const [manageMode, setManageMode] = useState(false)
   const manager = humanManagingActorId(game, animating)
@@ -482,7 +487,7 @@ export function BoardView({
         <button type="button" className="btn ghost" aria-pressed={manageMode} disabled={!manager}
           onClick={() => setManageMode((enabled) => !enabled)}>{t('管理地產')}</button>
       </div>
-      <div className="board" role="group" aria-label={t('大富翁棋盤')}
+      <div ref={boardRef} className="board" role="group" aria-label={t('大富翁棋盤')}
         onClick={(event) => { if (!(event.target as Element).closest('button, input')) onClearHighlight() }}>
         {game.players.length > 0 &&
           Array.from({ length: 40 }, (_, id) => (

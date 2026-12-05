@@ -29,6 +29,13 @@ npm run build  # 型別檢查並產出 dist/
 npm run preview
 ```
 
+瀏覽器排版檢查涵蓋中英文棋盤、玩家指示物與遊戲按鈕。完成建置後可在本地執行：
+
+```bash
+npx playwright install chromium
+npm run test:layout
+```
+
 ## 部署到 GitHub Pages
 
 `.github/workflows/ci.yml` 會在推上 `main` 時跑測試、建置，並用 GitHub Actions 部署。
