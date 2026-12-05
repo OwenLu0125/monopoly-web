@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language'
 import { useState, type ReactNode } from 'react'
 import { CityArt, Piece } from './Artwork'
 import { HatMark } from './HatMark'
@@ -7,7 +8,7 @@ import { TOKEN_IDS, TOKEN_META } from '../game/tokens'
 import type { NewGameConfig, TokenId } from '../game/types'
 
 interface Draft {
-  name: string
+  name: string | null
   isAI: boolean
   token: TokenId
 }
@@ -16,13 +17,14 @@ const NAMES = ['玩家一', '玩家二', '玩家三', '玩家四']
 
 function freshDraft(count: number): Draft[] {
   return Array.from({ length: count }, (_, index) => ({
-    name: NAMES[index] ?? `玩家${index + 1}`,
+    name: null,
     isAI: index > 0,
     token: TOKEN_IDS[index] ?? 'car',
   }))
 }
 
-export function Setup({ onStart, onContinue, soundControl }: { soundControl: ReactNode; onStart: (config: NewGameConfig) => void; onContinue: () => void }) {
+export function Setup({ onStart, onContinue, soundControl, languageControl }: { soundControl: ReactNode; languageControl: ReactNode; onStart: (config: NewGameConfig) => void; onContinue: () => void }) {
+  const { t } = useLanguage()
   const save = peekSave()
   const [count, setCount] = useState(2)
   const [players, setPlayers] = useState<Draft[]>(() => freshDraft(2))
@@ -35,7 +37,7 @@ export function Setup({ onStart, onContinue, soundControl }: { soundControl: Rea
       while (copy.length < next) {
         const used = new Set(copy.map((player) => player.token))
         copy.push({
-          name: NAMES[copy.length] ?? `玩家${copy.length + 1}`,
+          name: null,
           isAI: true,
           token: TOKEN_IDS.find((token) => !used.has(token)) ?? 'ship',
         })
@@ -52,21 +54,21 @@ export function Setup({ onStart, onContinue, soundControl }: { soundControl: Rea
           <div className="setup-emblem" aria-hidden="true">
             <span className="crest"><HatMark /></span>
           </div>
-          <h1><span>經典</span>大富翁</h1>
-          <p className="eyebrow">2 到 4 人同桌對戰</p>
-          <p className="lede">在同一台裝置上輪流擲骰、買地、蓋房。規則依經典 40 格棋盤，棋局存在這台瀏覽器。</p>
+          <h1><span>{t('經典')}</span>{t('大富翁')}</h1>
+          <p className="eyebrow">{t('2 到 4 人同桌對戰')}</p>
+          <p className="lede">{t('在同一台裝置上輪流擲骰、買地、蓋房。規則依經典 40 格棋盤，棋局存在這台瀏覽器。')}</p>
         </div>
         <div className="setup-form">
           {save && (
             <button type="button" className="btn btn-continue" onClick={onContinue}>
-              繼續上次的棋局 · {save.names} · 第 {save.turn} 回合
+              {t('繼續上次的棋局 · %0 · 第 %1 回合', save.names.join(t('、')), save.turn)}
             </button>
           )}
-          <div className="setup-heading"><h2>玩家設定</h2>{soundControl}</div>
-          <div className="count-row" role="group" aria-label="玩家人數">
+          <div className="setup-heading"><h2>{t('玩家設定')}</h2><div className="action-row">{languageControl}{soundControl}</div></div>
+          <div className="count-row" role="group" aria-label={t('玩家人數')}>
             {[2, 3, 4].map((value) => (
               <button key={value} type="button" className={value === count ? 'is-on' : ''} aria-pressed={value === count} onClick={() => setCountAndPlayers(value)}>
-                {value} 人
+                {t('%0 人', value)}
               </button>
             ))}
           </div>
@@ -74,8 +76,8 @@ export function Setup({ onStart, onContinue, soundControl }: { soundControl: Rea
             {players.map((player, index) => (
               <li key={index}>
                 <input
-                  aria-label={`${player.name}的名稱`}
-                  value={player.name}
+                  aria-label={t('%0的名稱', player.name ?? t(NAMES[index]!))}
+                  value={player.name ?? t(NAMES[index]!)}
                   maxLength={10}
                   onChange={(event) => setPlayers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))}
                 />
@@ -84,7 +86,7 @@ export function Setup({ onStart, onContinue, soundControl }: { soundControl: Rea
                   className={player.isAI ? 'is-on' : ''}
                   onClick={() => setPlayers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, isAI: !item.isAI } : item))}
                 >
-                  {player.isAI ? '電腦' : '人類'}
+                  {player.isAI ? t('電腦') : t('人類')}
                 </button>
                 <div className="token-pick">
                   {TOKEN_IDS.map((token) => {
@@ -96,7 +98,7 @@ export function Setup({ onStart, onContinue, soundControl }: { soundControl: Rea
                         disabled={taken}
                         className={player.token === token ? 'is-on' : ''}
                         onClick={() => setPlayers((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, token } : item))}
-                        aria-label={TOKEN_META[token].label}
+                        aria-label={t(TOKEN_META[token].label)}
                         aria-pressed={player.token === token}
                       >
                         <Piece token={token} />
@@ -111,13 +113,13 @@ export function Setup({ onStart, onContinue, soundControl }: { soundControl: Rea
             <button
               type="button"
               className="btn btn-roll"
-              onClick={() => onStart({ players: players.map((player) => ({ name: player.name, isAI: player.isAI, token: player.token })) })}
+              onClick={() => onStart({ players: players.map((player, index) => ({ name: player.name?.trim() || t(NAMES[index]!), isAI: player.isAI, token: player.token })) })}
             >
-              開始遊戲
+              {t('開始遊戲')}
             </button>
-            <button type="button" className="btn ghost" onClick={() => setRules(true)}>先看規則</button>
+            <button type="button" className="btn ghost" onClick={() => setRules(true)}>{t('先看規則')}</button>
           </div>
-          <p className="disclaimer">非官方粉絲向作品，與孩之寶（Hasbro）無關。</p>
+          <p className="disclaimer">{t('非官方粉絲向作品，與孩之寶（Hasbro）無關。')}</p>
         </div>
       </section>
       {rules && <RulesInline onClose={() => setRules(false)} />}
@@ -126,12 +128,13 @@ export function Setup({ onStart, onContinue, soundControl }: { soundControl: Rea
 }
 
 function RulesInline({ onClose }: { onClose: () => void }) {
+  const { t } = useLanguage()
   return (
     <Modal titleId="setup-rules" onClose={onClose}>
-      <h2 id="setup-rules">開局前知道這些就夠了</h2>
-      <p>每人 $1,500，從起點出發。走到無主地可以買，不買就拍賣。集齊同色可以蓋房，租金會變高。付不出錢就破產，最後留下的人獲勝。</p>
-      <p>輪到人類玩家時，把裝置交給那一位。電腦玩家會自己擲骰、買地和蓋房。</p>
-      <button type="button" className="btn" onClick={onClose}>好</button>
+      <h2 id="setup-rules">{t('開局前知道這些就夠了')}</h2>
+      <p>{t('每人 $1,500，從起點出發。走到無主地可以買，不買就拍賣。集齊同色可以蓋房，租金會變高。付不出錢就破產，最後留下的人獲勝。')}</p>
+      <p>{t('輪到人類玩家時，把裝置交給那一位。電腦玩家會自己擲骰、買地和蓋房。')}</p>
+      <button type="button" className="btn" onClick={onClose}>{t('好')}</button>
     </Modal>
   )
 }

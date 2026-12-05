@@ -173,6 +173,7 @@ describe('building, mortgage, tax, cards and trades', () => {
     state = applyAction(state, { type: 'ROLL', dice: [1, 1] })
     expect(money(state, 0)).toBe(1475)
     expect(money(state, 1)).toBe(1525)
+    expect(state.log.some((entry) => entry.english === '甲 paid $25 to 乙 (rent on Reading Railroad).')).toBe(true)
     state = ready(give(state, SPACE.reading, 1, { mortgaged: true }), 0)
     state = patchPlayer(state, 0, { position: 3, money: 1475 })
     state = patchPlayer(state, 1, { money: 1525 })
@@ -196,6 +197,7 @@ describe('building, mortgage, tax, cards and trades', () => {
     expect(state.players[0]?.position).toBe(SPACE.go)
     expect(money(state, 0)).toBe(1700)
     expect(state.lastCard?.cardId).toBe('chance-go')
+    expect(state.log.some((entry) => entry.english === '甲 drew a Chance card: Move to GO and take $200 from the bank.')).toBe(true)
 
     state = ready(give(patchPlayer(fresh(), 0, { position: 34 }), SPACE.reading, 1))
     state = { ...state, chanceDeck: CHANCE_CARDS.filter((card) => card.id === 'chance-rr-1'), chanceDiscard: [] }

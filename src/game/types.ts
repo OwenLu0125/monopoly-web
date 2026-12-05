@@ -154,7 +154,9 @@ export type Effect =
 
 export interface LogEntry {
   id: number
+  /** Traditional Chinese text, also present in saves from before localization. */
   message: string
+  english?: string
   tone: 'info' | 'good' | 'bad' | 'money'
 }
 

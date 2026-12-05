@@ -44,6 +44,7 @@ describe('trade transfers and logs', () => {
     expect(state.players[0]?.money).toBe(2222)
     expect(state.players[1]?.money).toBe(4476)
     expect(state.log.at(-1)?.message).toBe('甲 以 「瑞丁鐵路」、$200 換得 「州大道」，乙 接受')
+    expect(state.log.at(-1)?.english).toBe('甲 trades Reading Railroad, $200 for States Avenue. 乙 accepted')
     expect(checkInvariants(state)).toEqual([])
 
     state = applyAction(state, { type: 'ROLL', dice: [4, 2] })
@@ -96,5 +97,6 @@ describe('trade transfers and logs', () => {
     expect(state.ownership[SPACE.parkPlace]?.ownerId).toBe('p2')
     expect(state.players[0]?.money).toBe(1500)
     expect(state.log.at(-1)?.message).toBe('乙 拒絕：這筆交易對我不划算')
+    expect(state.log.at(-1)?.english).toBe("乙 rejected the trade: This trade isn't a good deal for me.")
   })
 })

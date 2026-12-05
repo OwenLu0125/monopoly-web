@@ -10,6 +10,7 @@ import {
   unmortgageCost,
 } from './board'
 import { formatMoney } from './format'
+import { translator, type Language } from '../i18n/translate'
 import type {
   ColorGroup,
   GameState,
@@ -325,23 +326,25 @@ function groupBlockedByBuildings(state: GameState, spaceId: number): boolean {
 }
 
 
-export function tradeBundle(money: number, properties: number[], jailCard = false): string {
+export function tradeBundle(money: number, properties: number[], jailCard = false, language: Language = 'zh-Hant'): string {
+  const t = translator(language)
   const parts = [
-    ...properties.map((id) => `「${spaceAt(id).name}」`),
+    ...properties.map((id) => t('「%0」', t(spaceAt(id).name))),
     money > 0 ? formatMoney(money) : null,
-    jailCard ? '免獄卡' : null,
+    jailCard ? t('免獄卡') : null,
   ].filter((part): part is string => Boolean(part))
-  return parts.length ? parts.join('、') : '無'
+  return parts.length ? parts.join(t('、')) : t('無')
 }
 
-export function describeTradeSwap(state: GameState, offer: TradeOffer): { given: string; received: string; sentence: string } {
+export function describeTradeSwap(state: GameState, offer: TradeOffer, language: Language = 'zh-Hant'): { given: string; received: string; sentence: string } {
   const from = playerById(state, offer.fromId)
   const to = playerById(state, offer.toId)
-  const given = tradeBundle(offer.offerMoney, offer.offerProperties, offer.offerJailCard)
-  const received = tradeBundle(offer.requestMoney, offer.requestProperties, offer.requestJailCard)
-  const sentence = given === '無' ? `${from.name} 向 ${to.name} 取得 ${received}`
-    : received === '無' ? `${from.name} 把 ${given} 給了 ${to.name}`
-    : `${from.name} 以 ${given} 換得 ${received}`
+  const t = translator(language)
+  const given = tradeBundle(offer.offerMoney, offer.offerProperties, offer.offerJailCard, language)
+  const received = tradeBundle(offer.requestMoney, offer.requestProperties, offer.requestJailCard, language)
+  const sentence = given === t('無') ? t('%0 向 %1 取得 %2', from.name, to.name, received)
+    : received === t('無') ? t('%0 把 %1 給了 %2', from.name, given, to.name)
+    : t('%0 以 %1 換得 %2', from.name, given, received)
   return { given, received, sentence }
 }
 

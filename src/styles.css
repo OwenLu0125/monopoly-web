@@ -988,3 +988,24 @@ kbd {
 .trade-jail { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 10px 0 4px; }
 .trade-check { display: flex !important; flex-direction: row; align-items: center; gap: 8px; font-size: .9rem; }
 .trade-check input { width: auto; margin: 0; }
+
+/* English labels need more room within the fixed board grid. */
+.setup-card:lang(en) h1 {
+  font-size: clamp(38px, 6vw, 76px);
+  letter-spacing: .01em;
+}
+.setup-heading .action-row, .topbar > .action-row { flex-wrap: wrap; }
+.board:lang(en) .space-name {
+  max-width: 100%;
+  padding-inline: 1px;
+  font-size: clamp(7px, 1.48cqw, 13px);
+  line-height: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.board:lang(en) .side-corner strong { font-size: clamp(8px, 1.8cqw, 16px); }
+.board:lang(en) .brand {
+  font-size: clamp(16px, 4.75cqw, 44px);
+  letter-spacing: .035em;
+  text-align: center;
+}
