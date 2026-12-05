@@ -6,6 +6,7 @@ const baseURL = `http://127.0.0.1:${port}`
 export default defineConfig({
   testDir: './browser-tests',
   workers: 2,
+  reporter: process.env.CI ? [['github'], ['line']] : 'list',
   use: {
     baseURL,
     reducedMotion: 'reduce',
