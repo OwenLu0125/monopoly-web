@@ -1061,7 +1061,9 @@ kbd {
 @container (max-width: 325px) {
   .space .tile-copy, .space .tile-symbols { gap: 0; }
   .space:is(.side-top, .side-bottom) .tile-symbols { grid-auto-flow: column; align-items: center; }
-  .space :is(.space-name, .space-price, .mortgage-pip) { line-height: 1; }
+  .space :is(.space-name, .space-price) { line-height: 1; }
+  /* Hatching identifies mortgages when there is no room for a second line of status. */
+  .space .mortgage-pip { display: none; }
   .side-corner strong { font-size: 8px; }
   .space:is(.side-left, .side-right) .body { padding-inline: 1px; }
 }
