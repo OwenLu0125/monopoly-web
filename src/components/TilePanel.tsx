@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language'
 import { useLayoutEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
@@ -23,6 +24,7 @@ export function TilePanel({ game, space, anchor, animating, onAction, onTrade, o
   onTrade: (partner: string) => void
   onClose: (restoreFocus: boolean) => void
 }) {
+  const { t } = useLanguage()
   const panel = useRef<HTMLElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const usedAction = useRef<HTMLButtonElement | null>(null)
@@ -44,13 +46,13 @@ export function TilePanel({ game, space, anchor, animating, onAction, onTrade, o
   const actions: { type: TileAction; label: string; icon: string; cash: number }[] = []
   if (space.kind === 'property') {
     actions.push(
-      { type: 'BUILD', label: own?.buildings === 4 ? '蓋旅館' : '蓋房', icon: '⌂+', cash: -space.houseCost },
-      { type: 'SELL_BUILDING', label: own?.buildings === 5 ? '賣旅館' : '賣房', icon: '⌂−', cash: space.houseCost / 2 },
+      { type: 'BUILD', label: own?.buildings === 4 ? t('蓋旅館') : t('蓋房'), icon: '⌂+', cash: -space.houseCost },
+      { type: 'SELL_BUILDING', label: own?.buildings === 5 ? t('賣旅館') : t('賣房'), icon: '⌂−', cash: space.houseCost / 2 },
     )
   }
   actions.push(own?.mortgaged
-    ? { type: 'UNMORTGAGE', label: '贖回', icon: '↶', cash: -unmortgageCost(space.price) }
-    : { type: 'MORTGAGE', label: '抵押', icon: '▤', cash: mortgageValue(space.price) })
+    ? { type: 'UNMORTGAGE', label: t('贖回'), icon: '↶', cash: -unmortgageCost(space.price) }
+    : { type: 'MORTGAGE', label: t('抵押'), icon: '▤', cash: mortgageValue(space.price) })
 
   useLayoutEffect(() => {
     const node = panel.current
@@ -116,10 +118,10 @@ export function TilePanel({ game, space, anchor, animating, onAction, onTrade, o
       style={{ '--tile-accent': color?.hex } as CSSProperties}>
       <header className="tile-panel-head">
         <div>
-          <h2 id="tile-panel-title">{space.name}</h2>
-          {color && <span className="tile-color-progress"><i />{color.label} {groupCount}/{group.length}</span>}
+          <h2 id="tile-panel-title">{t(space.name)}</h2>
+          {color && <span className="tile-color-progress"><i />{t(color.label)} {groupCount}/{group.length}</span>}
         </div>
-        <button ref={closeButton} type="button" className="btn ghost tile-panel-close" aria-label="關閉地產面板" onClick={() => onClose(true)}>×</button>
+        <button ref={closeButton} type="button" className="btn ghost tile-panel-close" aria-label={t('關閉地產面板')} onClick={() => onClose(true)}>×</button>
       </header>
       <PropertySummary game={game} space={space} />
       {canShowActions && <div className="tile-actions">
@@ -136,16 +138,16 @@ export function TilePanel({ game, space, anchor, animating, onAction, onTrade, o
               <strong>{label}</strong>
               <span>{cash > 0 ? '+' : '−'}{formatMoney(Math.abs(cash))}</span>
             </button>
-            {reason && <small id={`tile-reason-${type}`}>{reason}</small>}
+            {reason && <small id={`tile-reason-${type}`}>{t(reason)}</small>}
           </div>
         })}
       </div>}
       {canTrade && <button type="button" className="btn ghost tile-trade" onClick={() => {
         onClose(true)
         onTrade(owner.id)
-      }}>發起交易</button>}
+      }}>{t('發起交易')}</button>}
       <div className="tile-rent">
-        <h3>租金明細</h3>
+        <h3>{t('租金明細')}</h3>
         <RentDetails space={space} />
       </div>
     </section>,

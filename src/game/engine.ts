@@ -12,7 +12,8 @@ import {
   nearestUtility,
   spaceAt,
 } from './board'
-import { formatMoney } from './format'
+import { formatMoney, paymentReason } from './format'
+import { localized, translator } from '../i18n/translate'
 import {
   bestMortgageId,
   bestSellId,
@@ -49,8 +50,12 @@ import type {
   TradeOffer,
 } from './types'
 
-function pushLog(state: GameState, message: string, tone: LogEntry['tone'] = 'info'): GameState {
-  const entry: LogEntry = { id: state.logSeq + 1, message, tone }
+function tradeSentence(state: GameState, offer: TradeOffer) {
+  return { zh: describeTradeSwap(state, offer).sentence, en: describeTradeSwap(state, offer, 'en').sentence }
+}
+
+function pushLog(state: GameState, message: ReturnType<typeof localized>, tone: LogEntry['tone'] = 'info'): GameState {
+  const entry: LogEntry = { id: state.logSeq + 1, message: message.zh, english: message.en, tone }
   return { ...state, log: [...state.log, entry].slice(-250), logSeq: state.logSeq + 1 }
 }
 
@@ -86,7 +91,7 @@ function endIfWon(state: GameState): GameState {
       queue: [],
       rentContext: null,
     },
-    winner ? `${winner.name} 成為最後的大富翁，遊戲結束！` : '所有玩家都破產了',
+    winner ? localized('%0 成為最後的大富翁，遊戲結束！', winner.name) : localized('所有玩家都破產了'),
     'good',
   )
 }
@@ -107,7 +112,7 @@ function advanceTurn(state: GameState): GameState {
       phase: player.inJail ? 'awaitJail' : 'awaitRoll',
       turnNumber: state.turnNumber + 1,
     },
-    `輪到 ${player.name}`,
+    localized('輪到 %0', player.name),
   )
 }
 
@@ -145,8 +150,8 @@ function applyPath(state: GameState, playerId: string, path: number[], collectGo
   if (dest === undefined) return state
   const passedGo = collectGo && path.includes(SPACE.go)
   let next = patchPlayer(state, playerId, { position: dest, money: player.money + (passedGo ? GO_SALARY : 0) })
-  if (passedGo) next = pushLog(next, `${player.name} 經過起點，獲得 ${formatMoney(GO_SALARY)}`, 'good')
-  next = pushLog(next, `${player.name} 停在「${spaceAt(dest).name}」`)
+  if (passedGo) next = pushLog(next, localized('%0 經過起點，獲得 %1', player.name, formatMoney(GO_SALARY)), 'good')
+  next = pushLog(next, localized('%0 停在「%1」', player.name, localized(spaceAt(dest).name)))
   next = rememberMove(next, playerId, path)
   return { ...next, queue: [{ type: 'resolveSpace', playerId }, ...next.queue] }
 }
@@ -180,10 +185,10 @@ function giveProperty(state: GameState, spaceId: number, toId: string, chargeInt
   const creditor = playerById(next, toId)
   if (creditor.money >= interest) {
     next = patchPlayer(next, toId, { money: creditor.money - interest })
-    return pushLog(next, `${creditor.name} 為「${space.name}」支付抵押利息 ${formatMoney(interest)}`, 'money')
+    return pushLog(next, localized('%0 為「%1」支付抵押利息 %2', creditor.name, localized(space.name), formatMoney(interest)), 'money')
   }
   next = patchOwnership(next, spaceId, { ownerId: null, mortgaged: false, buildings: 0 })
-  return pushLog(next, `${creditor.name} 付不起「${space.name}」的抵押利息，地產收回銀行`, 'bad')
+  return pushLog(next, localized('%0 付不起「%1」的抵押利息，地產收回銀行', creditor.name, localized(space.name)), 'bad')
 }
 
 function bankruptPlayer(state: GameState, debtorId: string, creditorId: string | 'bank'): GameState {
@@ -194,14 +199,14 @@ function bankruptPlayer(state: GameState, debtorId: string, creditorId: string |
   if (creditorId === 'bank') {
     for (const deck of debtor.jailCards) next = returnJailCard(next, deck)
     next = releaseProperties(next, debtorId)
-    return pushLog(next, `${debtor.name} 對銀行破產，剩餘資產收回銀行`, 'bad')
+    return pushLog(next, localized('%0 對銀行破產，剩餘資產收回銀行', debtor.name), 'bad')
   }
   const creditor = playerById(next, creditorId)
   next = patchPlayer(next, creditorId, {
     money: creditor.money + cash,
     jailCards: [...creditor.jailCards, ...debtor.jailCards],
   })
-  next = pushLog(next, `${debtor.name} 破產，將 ${formatMoney(cash)} 與名下地產交給 ${creditor.name}`, 'bad')
+  next = pushLog(next, localized('%0 破產，將 %1 與名下地產交給 %2', debtor.name, formatMoney(cash), creditor.name), 'bad')
   const ids = Object.keys(next.ownership).map(Number)
   for (const id of ids) {
     if (next.ownership[id]?.ownerId === debtorId) next = giveProperty(next, id, creditorId, true)
@@ -240,7 +245,7 @@ function enqueueCard(state: GameState, playerId: string, card: Card): GameState 
         queue: [{ type: 'pay', fromId: playerId, toId: 'bank', amount: -effect.amount, reason: '卡片' }, ...state.queue],
       }
     case 'jailCard':
-      return patchPlayer(pushLog(state, `${player.name} 獲得免獄卡`, 'good'), playerId, {
+      return patchPlayer(pushLog(state, localized('%0 獲得免獄卡', player.name), 'good'), playerId, {
         jailCards: [...player.jailCards, card.deck],
       })
     case 'goBack':
@@ -265,7 +270,7 @@ function drawCard(state: GameState, playerId: string, deckName: DeckName, rng: (
   let deck = [...(deckName === 'chance' ? state.chanceDeck : state.communityDeck)]
   let discard = [...(deckName === 'chance' ? state.chanceDiscard : state.communityDiscard)]
   if (deck.length === 0) {
-    if (discard.length === 0) return pushLog(state, '牌堆是空的', 'bad')
+    if (discard.length === 0) return pushLog(state, localized('牌堆是空的'), 'bad')
     deck = shuffle(discard, rng)
     discard = []
   }
@@ -287,7 +292,7 @@ function drawCard(state: GameState, playerId: string, deckName: DeckName, rng: (
       communityDiscard: card.effect.type === 'jailCard' ? discard : [...discard, card],
     }
   }
-  next = pushLog(next, `${player.name} 抽到${label}：「${card.text}」`, 'money')
+  next = pushLog(next, localized('%0 抽到%1：「%2」', player.name, localized(label), localized(card.text)), 'money')
   return enqueueCard(next, playerId, card)
 }
 
@@ -299,22 +304,22 @@ function resolveOwnable(state: GameState, playerId: string, spaceId: number, rng
   if (!own?.ownerId) {
     return pushLog(
       { ...state, pending: { type: 'buy', spaceId, playerId }, phase: 'awaitBuy', rentContext: null },
-      `「${space.name}」沒有主人，可用 ${formatMoney(space.price)} 購買`,
+      localized('「%0」沒有主人，可用 %1 購買', localized(space.name), formatMoney(space.price)),
     )
   }
   if (own.ownerId === playerId) {
-    return pushLog({ ...state, rentContext: null }, `${player.name} 停在自己的「${space.name}」`)
+    return pushLog({ ...state, rentContext: null }, localized('%0 停在自己的「%1」', player.name, localized(space.name)))
   }
   const owner = playerById(state, own.ownerId)
   if (owner.bankrupt) return { ...state, rentContext: null }
-  if (own.mortgaged) return pushLog({ ...state, rentContext: null }, `「${space.name}」抵押中，不用付租金`)
+  if (own.mortgaged) return pushLog({ ...state, rentContext: null }, localized('「%0」抵押中，不用付租金', localized(space.name)))
 
   let next = state
   let diceTotal = (state.dice?.[0] ?? 0) + (state.dice?.[1] ?? 0)
   if (space.kind === 'utility' && state.rentContext?.utilityTenTimes) {
     const rolled: [number, number] = [rollDie(rng), rollDie(rng)]
     diceTotal = rolled[0] + rolled[1]
-    next = pushLog({ ...next, dice: rolled }, `${player.name} 為公用事業租金擲出 ${rolled[0]} + ${rolled[1]}`, 'money')
+    next = pushLog({ ...next, dice: rolled }, localized('%0 為公用事業租金擲出 %1 + %2', player.name, rolled[0], rolled[1]), 'money')
   }
   const rent = calculateRent(next, spaceId, diceTotal, {
     railroadDouble: Boolean(next.rentContext?.railroadDouble),
@@ -358,7 +363,7 @@ function resolveSpace(state: GameState, playerId: string, rng: () => number): Ga
 function sendToJail(state: GameState, playerId: string): GameState {
   const player = playerById(state, playerId)
   let next = patchPlayer(state, playerId, { inJail: true, jailAttempts: 0, position: SPACE.jail })
-  next = pushLog(next, `${player.name} 進入監獄，本回合結束`, 'bad')
+  next = pushLog(next, localized('%0 進入監獄，本回合結束', player.name), 'bad')
   next = rememberMove(next, playerId, player.position === SPACE.jail ? [] : [SPACE.jail])
   return advanceTurn({ ...next, doublesCount: 0, queue: [], pending: null, rentContext: null })
 }
@@ -403,11 +408,11 @@ function applyEffect(state: GameState, effect: Effect, rng: () => number): GameS
       }
       let next = patchPlayer(state, payer.id, { money: payer.money - effect.amount })
       if (effect.toId === 'bank') {
-        return pushLog(next, `${payer.name} 支付 ${formatMoney(effect.amount)} 給銀行（${effect.reason}）`, 'money')
+        return pushLog(next, localized('%0 支付 %1 給銀行（%2）', payer.name, formatMoney(effect.amount), paymentReason(effect.reason)), 'money')
       }
       const creditor = playerById(next, effect.toId)
       next = patchPlayer(next, creditor.id, { money: creditor.money + effect.amount })
-      return pushLog(next, `${payer.name} 支付 ${formatMoney(effect.amount)} 給 ${creditor.name}（${effect.reason}）`, 'money')
+      return pushLog(next, localized('%0 支付 %1 給 %2（%3）', payer.name, formatMoney(effect.amount), creditor.name, paymentReason(effect.reason)), 'money')
     }
     case 'collect': {
       if (effect.amount <= 0) return state
@@ -415,7 +420,7 @@ function applyEffect(state: GameState, effect: Effect, rng: () => number): GameS
       if (player.bankrupt) return state
       return pushLog(
         patchPlayer(state, player.id, { money: player.money + effect.amount }),
-        `${player.name} 獲得 ${formatMoney(effect.amount)}（${effect.reason}）`,
+        localized('%0 獲得 %1（%2）', player.name, formatMoney(effect.amount), paymentReason(effect.reason)),
         'good',
       )
     }
@@ -434,7 +439,7 @@ function applyEffect(state: GameState, effect: Effect, rng: () => number): GameS
       const cleared = { ...state, rentContext: null }
       if (player.bankrupt || cleared.players[cleared.currentPlayerIndex]?.bankrupt) return advanceTurn(cleared)
       if (player.inJail || cleared.doublesCount <= 0) return advanceTurn(cleared)
-      return pushLog({ ...cleared, phase: 'awaitRoll', pending: null }, `${player.name} 擲出雙骰，可以再擲一次`, 'good')
+      return pushLog({ ...cleared, phase: 'awaitRoll', pending: null }, localized('%0 擲出雙骰，可以再擲一次', player.name), 'good')
     }
     case 'repairs': {
       let houses = 0
@@ -448,9 +453,9 @@ function applyEffect(state: GameState, effect: Effect, rng: () => number): GameS
       }
       const amount = houses * effect.perHouse + hotels * effect.perHotel
       const player = playerById(state, effect.playerId)
-      if (amount <= 0) return pushLog(state, `${player.name} 沒有建物需要修繕`)
+      if (amount <= 0) return pushLog(state, localized('%0 沒有建物需要修繕', player.name))
       return {
-        ...pushLog(state, `${player.name} 修繕建物，房屋 ${houses} 棟、旅館 ${hotels} 間`, 'money'),
+        ...pushLog(state, localized('%0 修繕建物，房屋 %1 棟、旅館 %2 間', player.name, houses, hotels), 'money'),
         queue: [{ type: 'pay', fromId: effect.playerId, toId: 'bank', amount, reason: '修繕費' }, ...state.queue],
       }
     }
@@ -496,7 +501,7 @@ function process(state: GameState, rng: () => number): GameState {
     if (!effect) return cursor
     cursor = applyEffect({ ...cursor, queue: cursor.queue.slice(1) }, effect, rng)
   }
-  return advanceTurn(pushLog({ ...cursor, queue: [], pending: null }, '系統中止了過長的結算', 'bad'))
+  return advanceTurn(pushLog({ ...cursor, queue: [], pending: null }, localized('系統中止了過長的結算'), 'bad'))
 }
 
 function syncPhase(state: GameState): GameState {
@@ -548,7 +553,7 @@ function completeSale(state: GameState, buyerId: string, amount: number, spaceId
     buildings: 0,
   })
   return {
-    ...pushLog(next, `${buyer.name} 以 ${formatMoney(amount)} 拍得「${space.name}」`, 'good'),
+    ...pushLog(next, localized('%0 以 %1 拍得「%2」', buyer.name, formatMoney(amount), localized(space.name)), 'good'),
     pending: null,
     rentContext: null,
   }
@@ -556,7 +561,7 @@ function completeSale(state: GameState, buyerId: string, amount: number, spaceId
 
 function completeUnsold(state: GameState, spaceId: number): GameState {
   return {
-    ...pushLog(state, `「${spaceAt(spaceId).name}」流標，仍然沒有主人`),
+    ...pushLog(state, localized('「%0」流標，仍然沒有主人', localized(spaceAt(spaceId).name))),
     pending: null,
     rentContext: null,
   }
@@ -567,7 +572,7 @@ function startAuction(state: GameState, spaceId: number): GameState {
   const first = nextPlayerId(state, current.id, (player) => !player.bankrupt)
   if (!first) return { ...state, pending: null }
   return normalizeAuction({
-    ...pushLog(state, `「${spaceAt(spaceId).name}」進入拍賣`, 'money'),
+    ...pushLog(state, localized('「%0」進入拍賣', localized(spaceAt(spaceId).name)), 'money'),
     pending: { type: 'auction', spaceId, highBid: 0, highBidderId: null, passed: [], toActId: first },
     phase: 'awaitAuction',
     rentContext: null,
@@ -592,9 +597,9 @@ function applyTrade(state: GameState, offer: TradeOffer): GameState {
   for (const id of offer.requestProperties) next = giveProperty(next, id, from.id, true)
   if (offer.offerJailCard) next = transferJailCard(next, from.id, to.id)
   if (offer.requestJailCard) next = transferJailCard(next, to.id, from.id)
-  const swap = describeTradeSwap(state, offer)
-  const accepted = to.isAI ? `，${to.name} 接受` : ''
-  return { ...pushLog(next, `${swap.sentence}${accepted}`, 'good'), pending: null }
+  const swap = tradeSentence(state, offer)
+  const accepted = to.isAI ? localized('，%0 接受', to.name) : ''
+  return { ...pushLog(next, localized('%0%1', swap, accepted), 'good'), pending: null }
 }
 
 function canDevelop(state: GameState): boolean {
@@ -643,7 +648,7 @@ function reduce(state: GameState, action: Action, rng: () => number): GameState 
         mortgaged: false,
         buildings: 0,
       })
-      return { ...pushLog(next, `${player.name} 以 ${formatMoney(space.price)} 買下「${space.name}」`, 'good'), pending: null }
+      return { ...pushLog(next, localized('%0 以 %1 買下「%2」', player.name, formatMoney(space.price), localized(space.name)), 'good'), pending: null }
     }
     case 'DECLINE_BUY': {
       if (state.pending?.type !== 'buy') return state
@@ -657,7 +662,7 @@ function reduce(state: GameState, action: Action, rng: () => number): GameState 
       if (!Number.isInteger(amount) || amount <= pending.highBid || amount > actor.money) return state
       const toActId = nextPlayerId(state, actor.id, (player) => !player.bankrupt && !pending.passed.includes(player.id)) ?? actor.id
       return normalizeAuction({
-        ...pushLog(state, `${actor.name} 出價 ${formatMoney(amount)}`, 'money'),
+        ...pushLog(state, localized('%0 出價 %1', actor.name, formatMoney(amount)), 'money'),
         pending: { ...pending, highBid: amount, highBidderId: actor.id, toActId },
       })
     }
@@ -668,7 +673,7 @@ function reduce(state: GameState, action: Action, rng: () => number): GameState 
       const passed = [...pending.passed, actor.id]
       const toActId = nextPlayerId(state, actor.id, (player) => !player.bankrupt && !passed.includes(player.id)) ?? actor.id
       return normalizeAuction({
-        ...pushLog(state, `${actor.name} 放棄出價`),
+        ...pushLog(state, localized('%0 放棄出價', actor.name)),
         pending: { ...pending, passed, toActId },
       })
     }
@@ -694,7 +699,7 @@ function reduce(state: GameState, action: Action, rng: () => number): GameState 
       const player = currentPlayer(state)
       if (player.money < JAIL_FINE) return state
       const next = patchPlayer(state, player.id, { money: player.money - JAIL_FINE, inJail: false, jailAttempts: 0 })
-      return { ...pushLog(next, `${player.name} 支付 ${formatMoney(JAIL_FINE)} 提前出獄`, 'money'), phase: 'awaitRoll' }
+      return { ...pushLog(next, localized('%0 支付 %1 提前出獄', player.name, formatMoney(JAIL_FINE)), 'money'), phase: 'awaitRoll' }
     }
     case 'USE_JAIL_CARD': {
       if (state.phase !== 'awaitJail' || state.pending) return state
@@ -703,7 +708,7 @@ function reduce(state: GameState, action: Action, rng: () => number): GameState 
       if (!deck) return state
       let next = patchPlayer(state, player.id, { jailCards: player.jailCards.slice(1), inJail: false, jailAttempts: 0 })
       next = returnJailCard(next, deck)
-      return { ...pushLog(next, `${player.name} 使用免獄卡出獄`, 'good'), phase: 'awaitRoll' }
+      return { ...pushLog(next, localized('%0 使用免獄卡出獄', player.name), 'good'), phase: 'awaitRoll' }
     }
     case 'DECLARE_BANKRUPTCY': {
       const pending = state.pending
@@ -727,7 +732,7 @@ function reduce(state: GameState, action: Action, rng: () => number): GameState 
       if (!evaluateTrade(state, offer).ok) return state
       const to = playerById(state, offer.toId)
       return {
-        ...pushLog(state, `${currentPlayer(state).name} 向 ${to.name} 提案交易：${describeTradeSwap(state, offer).sentence}`, 'money'),
+        ...pushLog(state, localized('%0 向 %1 提案交易：%2', currentPlayer(state).name, to.name, tradeSentence(state, offer)), 'money'),
         pending: { type: 'trade', offer },
         phase: 'awaitTrade',
       }
@@ -736,7 +741,7 @@ function reduce(state: GameState, action: Action, rng: () => number): GameState 
       const pending = state.pending
       if (pending?.type !== 'trade') return state
       const verdict = evaluateTrade(state, pending.offer)
-      if (!verdict.ok) return { ...pushLog(state, `交易無法完成：${verdict.reason}`, 'bad'), pending: null }
+      if (!verdict.ok) return { ...pushLog(state, localized('交易無法完成：%0', localized(verdict.reason)), 'bad'), pending: null }
       return applyTrade(state, pending.offer)
     }
     case 'REJECT_TRADE':
@@ -745,11 +750,11 @@ function reduce(state: GameState, action: Action, rng: () => number): GameState 
       const offer = state.pending.offer
       if (action.type === 'CANCEL_TRADE') {
         const who = playerById(state, offer.fromId)
-        return { ...pushLog(state, `${who.name} 收回交易提案`), pending: null }
+        return { ...pushLog(state, localized('%0 收回交易提案', who.name)), pending: null }
       }
       const who = playerById(state, offer.toId)
-      const reason = 'reason' in action && action.reason ? `：${action.reason}` : ''
-      return { ...pushLog(state, `${who.name} 拒絕${reason || '了這筆交易'}`), pending: null }
+      const reason = action.reason ? localized('：%0', localized(action.reason)) : localized('了這筆交易')
+      return { ...pushLog(state, localized('%0 拒絕%1', who.name, reason)), pending: null }
     }
     default:
       return state
@@ -761,9 +766,9 @@ function rollFree(state: GameState, dice: [number, number]): GameState {
   const double = dice[0] === dice[1]
   const doublesCount = double ? state.doublesCount + 1 : 0
   let next: GameState = { ...state, dice, doublesCount, rentContext: null, resolution: state.resolution + 1 }
-  next = pushLog(next, `${player.name} 擲出 ${dice[0]} + ${dice[1]} = ${dice[0] + dice[1]}${double ? '，雙骰' : ''}`, 'money')
+  next = pushLog(next, localized('%0 擲出 %1 + %2 = %3%4', player.name, dice[0], dice[1], dice[0] + dice[1], double ? localized('，雙骰') : ''), 'money')
   if (doublesCount >= 3) {
-    next = pushLog(next, `${player.name} 連續三次雙骰，立刻前往監獄！`, 'bad')
+    next = pushLog(next, localized('%0 連續三次雙骰，立刻前往監獄！', player.name), 'bad')
     return { ...next, queue: [{ type: 'goToJail', playerId: player.id }] }
   }
   return {
@@ -778,10 +783,10 @@ function rollFree(state: GameState, dice: [number, number]): GameState {
 function rollInJail(state: GameState, dice: [number, number]): GameState {
   const player = currentPlayer(state)
   let next: GameState = { ...state, dice, doublesCount: 0, rentContext: null, resolution: state.resolution + 1 }
-  next = pushLog(next, `${player.name} 在獄中擲出 ${dice[0]} + ${dice[1]}`, 'money')
+  next = pushLog(next, localized('%0 在獄中擲出 %1 + %2', player.name, dice[0], dice[1]), 'money')
   if (dice[0] === dice[1]) {
     next = patchPlayer(next, player.id, { inJail: false, jailAttempts: 0 })
-    next = pushLog(next, `${player.name} 擲出雙骰，離開監獄`, 'good')
+    next = pushLog(next, localized('%0 擲出雙骰，離開監獄', player.name), 'good')
     return {
       ...next,
       queue: [
@@ -791,7 +796,7 @@ function rollInJail(state: GameState, dice: [number, number]): GameState {
     }
   }
   if (player.jailAttempts >= 2) {
-    next = pushLog(next, `${player.name} 第三次沒有擲出雙骰，必須支付出獄金`, 'bad')
+    next = pushLog(next, localized('%0 第三次沒有擲出雙骰，必須支付出獄金', player.name), 'bad')
     return {
       ...next,
       queue: [
@@ -802,7 +807,7 @@ function rollInJail(state: GameState, dice: [number, number]): GameState {
     }
   }
   next = patchPlayer(next, player.id, { jailAttempts: player.jailAttempts + 1 })
-  return advanceTurn(pushLog(next, `${player.name} 留在監獄（第 ${player.jailAttempts + 1} 次失敗）`, 'bad'))
+  return advanceTurn(pushLog(next, localized('%0 留在監獄（第 %1 次失敗）', player.name, player.jailAttempts + 1), 'bad'))
 }
 
 function manageProperty(state: GameState, action: Extract<Action, { type: 'BUILD' | 'SELL_BUILDING' | 'MORTGAGE' | 'UNMORTGAGE' }>): GameState {
@@ -816,23 +821,23 @@ function manageProperty(state: GameState, action: Extract<Action, { type: 'BUILD
     const next = nextBuildState(state, playerId, action.spaceId)
     if (!next) return state
     const buildings = next.ownership[action.spaceId]?.buildings ?? 0
-    const label = buildings >= 5 ? '蓋了旅館' : `蓋了第 ${buildings} 棟房屋`
-    return pushLog(next, `${player.name} 在「${spaceAt(action.spaceId).name}」${label}`, 'good')
+    const label = buildings >= 5 ? localized('蓋了旅館') : localized('蓋了第 %0 棟房屋', buildings)
+    return pushLog(next, localized('%0 在「%1」%2', player.name, localized(spaceAt(action.spaceId).name), label), 'good')
   }
   if (action.type === 'SELL_BUILDING') {
     const before = state.ownership[action.spaceId]?.buildings ?? 0
     const next = nextSellState(state, playerId, action.spaceId)
     if (!next) return state
-    return pushLog(next, `${player.name} 賣出「${spaceAt(action.spaceId).name}」的${before >= 5 ? '旅館' : '一棟房屋'}`, 'money')
+    return pushLog(next, localized('%0 賣出「%1」的%2', player.name, localized(spaceAt(action.spaceId).name), before >= 5 ? localized('旅館') : localized('一棟房屋')), 'money')
   }
   if (action.type === 'MORTGAGE') {
     const next = nextMortgageState(state, playerId, action.spaceId)
     if (!next) return state
-    return pushLog(next, `${player.name} 抵押「${spaceAt(action.spaceId).name}」`, 'money')
+    return pushLog(next, localized('%0 抵押「%1」', player.name, localized(spaceAt(action.spaceId).name)), 'money')
   }
   const next = nextUnmortgageState(state, playerId, action.spaceId)
   if (!next) return state
-  return pushLog(next, `${player.name} 贖回「${spaceAt(action.spaceId).name}」`, 'good')
+  return pushLog(next, localized('%0 贖回「%1」', player.name, localized(spaceAt(action.spaceId).name)), 'good')
 }
 
 function raiseFunds(state: GameState): GameState {
@@ -845,14 +850,14 @@ function raiseFunds(state: GameState): GameState {
     if (sellId !== null) {
       const sold = nextSellState(next, debtorId, sellId)
       if (!sold) break
-      next = pushLog(sold, `${playerById(sold, debtorId).name} 出售「${spaceAt(sellId).name}」的建物來籌款`, 'money')
+      next = pushLog(sold, localized('%0 出售「%1」的建物來籌款', playerById(sold, debtorId).name, localized(spaceAt(sellId).name)), 'money')
       continue
     }
     const mortgageId = bestMortgageId(next, debtorId)
     if (mortgageId !== null) {
       const mortgaged = nextMortgageState(next, debtorId, mortgageId)
       if (!mortgaged) break
-      next = pushLog(mortgaged, `${playerById(mortgaged, debtorId).name} 抵押「${spaceAt(mortgageId).name}」來籌款`, 'money')
+      next = pushLog(mortgaged, localized('%0 抵押「%1」來籌款', playerById(mortgaged, debtorId).name, localized(spaceAt(mortgageId).name)), 'money')
       continue
     }
     break
@@ -915,9 +920,13 @@ export function createInitialState(config: NewGameConfig, rng: () => number = Ma
     winnerId: null,
     turnNumber: 1,
   }
-  const names = players.map((player) => `${player.name}${player.isAI ? '（電腦）' : ''}`).join('、')
-  state = pushLog(state, `遊戲開始。${names}。每人 ${formatMoney(STARTING_MONEY)}。`)
-  state = pushLog(state, `輪到 ${first.name}`)
+  const playerList = (language: 'zh-Hant' | 'en') => {
+    const t = translator(language)
+    return players.map((player) => player.name + (player.isAI ? t('（電腦）') : '')).join(t('、'))
+  }
+  const names = { zh: playerList('zh-Hant'), en: playerList('en') }
+  state = pushLog(state, localized('遊戲開始。%0。每人 %1。', names, formatMoney(STARTING_MONEY)))
+  state = pushLog(state, localized('輪到 %0', first.name))
   return state
 }
 

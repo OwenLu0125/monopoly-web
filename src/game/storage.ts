@@ -59,14 +59,14 @@ export function clearGame(): void {
   }
 }
 
-export function peekSave(): { savedAt: number; turn: number; names: string } | null {
+export function peekSave(): { savedAt: number; turn: number; names: string[] } | null {
   try {
     const file = readFile()
     if (!file) return null
     return {
       savedAt: file.savedAt,
       turn: file.state.turnNumber,
-      names: file.state.players.map((player) => player.name).join('、'),
+      names: file.state.players.map((player) => player.name),
     }
   } catch {
     return null

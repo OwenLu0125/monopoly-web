@@ -6,6 +6,12 @@
 
 這是非官方的粉絲向作品，與孩之寶（Hasbro）無關。大富翁／Monopoly 為其權利人所有的商標。
 
+## Language / 語言
+
+Select **English** in player setup or during a game. The browser remembers your language choice, and you can switch back with **繁體中文**.
+
+可在玩家設定或遊戲中切換語言，瀏覽器會記住選擇。
+
 ## 本地執行
 
 需要 Node.js 20 以上。

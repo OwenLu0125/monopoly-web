@@ -1,3 +1,4 @@
+import { LanguageButton, useLanguage } from './i18n/Language'
 import { useEffect, useState } from 'react'
 import { BoardView } from './components/Board'
 import { ConfirmDialog, DeedDialog, GameOverDialog, RulesDialog, TradeDialog } from './components/Overlays'
@@ -10,12 +11,14 @@ import { useCelebrations } from './hooks/feedback'
 import { useGame } from './hooks/useGame'
 
 function SoundButton({ muted, toggle }: { muted: boolean; toggle: () => void }) {
+  const { t } = useLanguage()
   return <button type="button" className="btn ghost sound-button" aria-pressed={muted} onClick={toggle}>
-    <Emblem name={muted ? 'mute' : 'sound'} />{muted ? '靜音' : '音效'}
+    <Emblem name={muted ? 'mute' : 'sound'} />{muted ? t('靜音') : t('音效')}
   </button>
 }
 
 export function App() {
+  const { t } = useLanguage()
   const { game, positions, animating, rolling, roll, savedAt, dispatch, start, resume, abandon } = useGame()
   const { isMuted, toggleSound } = useSound()
   const celebration = useCelebrations(game, animating)
@@ -34,6 +37,7 @@ export function App() {
     return (
       <Setup
         soundControl={soundControl}
+        languageControl={<LanguageButton />}
         onStart={start}
         onContinue={() => {
           const saved = loadGame()
@@ -50,18 +54,19 @@ export function App() {
     <div className="shell">
       <header className="topbar">
         <div className="brand-lockup">
-          <strong>經典大富翁</strong>
-          <span>第 {game.turnNumber} 回合</span>
+          <strong>{t('經典大富翁')}</strong>
+          <span>{t('第 %0 回合', game.turnNumber)}</span>
         </div>
         {current && game.phase !== 'gameOver' && (
           <span className="turn-pill" style={{ borderColor: PLAYER_COLORS[current.token] }}>
-            <Piece token={current.token} /> {current.isAI ? `${current.name} 的電腦回合` : `請 ${current.name} 操作`}
+            <Piece token={current.token} /> {current.isAI ? t('%0 的電腦回合', current.name) : t('請 %0 操作', current.name)}
           </span>
         )}
         <div className="action-row">
+          <LanguageButton />
           {soundControl}
-          <button type="button" className="btn ghost" onClick={() => setRules(true)}>規則</button>
-          <button type="button" className="btn ghost" onClick={() => setConfirmNew(true)}>新遊戲</button>
+          <button type="button" className="btn ghost" onClick={() => setRules(true)}>{t('規則')}</button>
+          <button type="button" className="btn ghost" onClick={() => setConfirmNew(true)}>{t('新遊戲')}</button>
         </div>
       </header>
       <div className="layout">
@@ -106,9 +111,9 @@ export function App() {
       )}
       {confirmNew && (
         <ConfirmDialog
-          title="開始新的一局？"
-          body="目前的棋局會從這台瀏覽器移除。"
-          confirmLabel="新遊戲"
+          title={t('開始新的一局？')}
+          body={t('目前的棋局會從這台瀏覽器移除。')}
+          confirmLabel={t('新遊戲')}
           onClose={() => setConfirmNew(false)}
           onConfirm={() => {
             setConfirmNew(false)

@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language'
 import { useMemo, useState } from 'react'
 import { COLOR_META, isOwnable, mortgageValue, spaceAt, unmortgageCost } from '../game/board'
 import { formatMoney } from '../game/format'
@@ -20,58 +21,61 @@ const RULES: Array<{ title: string; body: string }> = [
 ]
 
 export function RulesDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useLanguage()
   return (
     <Modal titleId="rules-title" onClose={onClose}>
       <div className="modal-scroll">
-        <h2 id="rules-title">怎麼玩</h2>
+        <h2 id="rules-title">{t('怎麼玩')}</h2>
         {RULES.map((rule) => (
           <section key={rule.title}>
-            <h3>{rule.title}</h3>
-            <p>{rule.body}</p>
+            <h3>{t(rule.title)}</h3>
+            <p>{t(rule.body)}</p>
           </section>
         ))}
       </div>
       <div className="modal-foot">
-        <button type="button" className="btn" onClick={onClose}>知道了</button>
+        <button type="button" className="btn" onClick={onClose}>{t('知道了')}</button>
       </div>
     </Modal>
   )
 }
 
 export function DeedDialog({ game, spaceId, onClose }: { game: GameState; spaceId: number; onClose: () => void }) {
+  const { t } = useLanguage()
   const space = spaceAt(spaceId)
   const color = space.kind === 'property' ? COLOR_META[space.color] : undefined
   return (
     <Modal titleId="deed-title" className="deed-modal" onClose={onClose}>
-      {color && <div className="deed-bar" style={{ background: color.hex, color: color.ink }}>{color.label}</div>}
-      <h2 id="deed-title">{space.name}</h2>
+      {color && <div className="deed-bar" style={{ background: color.hex, color: color.ink }}>{t(color.label)}</div>}
+      <h2 id="deed-title">{t(space.name)}</h2>
       {isOwnable(space) ? (
         <>
           <PropertySummary game={game} space={space} />
           <details className="deed-details" open={window.matchMedia('(hover: hover) and (pointer: fine)').matches}>
-            <summary>地契與租金明細</summary>
-            <p>定價 {formatMoney(space.price)} · 抵押值 {formatMoney(mortgageValue(space.price))} · 贖回 {formatMoney(unmortgageCost(space.price))}</p>
+            <summary>{t('地契與租金明細')}</summary>
+            <p>{t('定價 %0 · 抵押值 %1 · 贖回 %2', formatMoney(space.price), formatMoney(mortgageValue(space.price)), formatMoney(unmortgageCost(space.price)))}</p>
             <RentDetails space={space} />
-            {space.kind === 'property' && <p>每棟造價 {formatMoney(space.houseCost)}</p>}
+            {space.kind === 'property' && <p>{t('每棟造價 %0', formatMoney(space.houseCost))}</p>}
           </details>
         </>
       ) : (
         <p>
-          {space.kind === 'go' && '經過或停在這裡，向銀行領取 $200。'}
-          {space.kind === 'jail' && '只是探監，不影響回合。被關進監獄時，棋子也放在這一角。'}
-          {space.kind === 'freeParking' && '什麼事都不會發生，也不會累積獎金。'}
-          {space.kind === 'goToJail' && '立刻進監獄，不經過起點，不領 $200。'}
-          {space.kind === 'chance' && '抽一張機會卡，立刻執行。'}
-          {space.kind === 'community' && '抽一張命運卡，立刻執行。'}
-          {space.kind === 'tax' && (space.tax === 'income' ? '可選擇付 $200，或付總資產的 10%。' : '支付奢侈稅 $75。')}
+          {space.kind === 'go' && t('經過或停在這裡，向銀行領取 $200。')}
+          {space.kind === 'jail' && t('只是探監，不影響回合。被關進監獄時，棋子也放在這一角。')}
+          {space.kind === 'freeParking' && t('什麼事都不會發生，也不會累積獎金。')}
+          {space.kind === 'goToJail' && t('立刻進監獄，不經過起點，不領 $200。')}
+          {space.kind === 'chance' && t('抽一張機會卡，立刻執行。')}
+          {space.kind === 'community' && t('抽一張命運卡，立刻執行。')}
+          {space.kind === 'tax' && (space.tax === 'income' ? t('可選擇付 $200，或付總資產的 10%。') : t('支付奢侈稅 $75。'))}
         </p>
       )}
-      <button type="button" className="btn" onClick={onClose}>關閉</button>
+      <button type="button" className="btn" onClick={onClose}>{t('關閉')}</button>
     </Modal>
   )
 }
 
 export function GameOverDialog({ game, onAgain, celebration }: { game: GameState; onAgain: () => void; celebration: Celebration | null }) {
+  const { t } = useLanguage()
   const rows = useMemo(
     () =>
       [...game.players].sort((a, b) => {
@@ -84,16 +88,16 @@ export function GameOverDialog({ game, onAgain, celebration }: { game: GameState
   return (
     <Modal titleId="over-title" className="standings-modal">
       <div className="winner-medal"><Emblem name="trophy" />{celebration && <Burst key={celebration.id} event={celebration} />}</div>
-      <h2 id="over-title">{winner ? `${winner.name} 是最後的大富翁` : '遊戲結束'}</h2>
+      <h2 id="over-title">{winner ? t('%0 是最後的大富翁', winner.name) : t('遊戲結束')}</h2>
       <ol className="standings">
         {rows.map((player) => (
           <li key={player.id}>
             <span><Piece token={player.token} /> {player.name}</span>
-            <b>{player.bankrupt ? '破產' : formatMoney(netWorth(game, player.id))}</b>
+            <b>{player.bankrupt ? t('破產') : formatMoney(netWorth(game, player.id))}</b>
           </li>
         ))}
       </ol>
-      <button type="button" className="btn" onClick={onAgain}>再來一局</button>
+      <button type="button" className="btn" onClick={onAgain}>{t('再來一局')}</button>
     </Modal>
   )
 }
@@ -109,35 +113,36 @@ export function TradeDialog({
   onClose: () => void
   onAction: (action: Action) => void
 }) {
+  const { t } = useLanguage()
   const pending = game.pending?.type === 'trade' ? game.pending.offer : null
   if (pending) {
     const from = playerById(game, pending.fromId)
     const to = playerById(game, pending.toId)
     const describe = (money: number, ids: number[], jailCard?: boolean) => {
-      const parts = [money > 0 ? formatMoney(money) : null, ...ids.map((id) => spaceAt(id).name), jailCard ? '免獄卡' : null].filter(Boolean)
-      return parts.length > 0 ? parts.join('、') : '無'
+      const parts = [money > 0 ? formatMoney(money) : null, ...ids.map((id) => t(spaceAt(id).name)), jailCard ? t('免獄卡') : null].filter(Boolean)
+      return parts.length > 0 ? parts.join(t('、')) : t('無')
     }
     return (
       <Modal titleId="trade-title">
-        <h2 id="trade-title">交易提案</h2>
+        <h2 id="trade-title">{t('交易提案')}</h2>
         <dl className="trade-exchange">
           <div>
-            <dt>{from.name} 付出</dt>
+            <dt>{t('%0 付出', from.name)}</dt>
             <dd>{describe(pending.offerMoney, pending.offerProperties, pending.offerJailCard)}</dd>
           </div>
           <div>
-            <dt>{to.name} 付出</dt>
+            <dt>{t('%0 付出', to.name)}</dt>
             <dd>{describe(pending.requestMoney, pending.requestProperties, pending.requestJailCard)}</dd>
           </div>
         </dl>
-        {to.isAI ? <p className="hint">電腦正在考慮。</p> : <p>請 {to.name} 決定。</p>}
+        {to.isAI ? <p className="hint">{t('電腦正在考慮。')}</p> : <p>{t('請 %0 決定。', to.name)}</p>}
         {!to.isAI && (
           <div className="action-row">
-            <button type="button" className="btn" onClick={() => onAction({ type: 'ACCEPT_TRADE' })}>接受</button>
-            <button type="button" className="btn ghost" onClick={() => onAction({ type: 'REJECT_TRADE' })}>拒絕</button>
+            <button type="button" className="btn" onClick={() => onAction({ type: 'ACCEPT_TRADE' })}>{t('接受')}</button>
+            <button type="button" className="btn ghost" onClick={() => onAction({ type: 'REJECT_TRADE' })}>{t('拒絕')}</button>
           </div>
         )}
-        <button type="button" className="btn ghost" onClick={() => onAction({ type: 'CANCEL_TRADE' })}>收回提案</button>
+        <button type="button" className="btn ghost" onClick={() => onAction({ type: 'CANCEL_TRADE' })}>{t('收回提案')}</button>
       </Modal>
     )
   }
@@ -155,6 +160,7 @@ function TradeComposer({
   onClose: () => void
   onAction: (action: Action) => void
 }) {
+  const { t } = useLanguage()
   const me = game.players[game.currentPlayerIndex]
   const others = livingPlayers(game).filter((player) => player.id !== me?.id)
   const [toId, setToId] = useState(initialPartner ?? others[0]?.id ?? '')
@@ -166,7 +172,7 @@ function TradeComposer({
   const [requestJailCard, setRequestJailCard] = useState(false)
   if (!me) return null
   const offer: TradeOffer = { fromId: me.id, toId, offerMoney, requestMoney, offerProperties, requestProperties, offerJailCard, requestJailCard }
-  const verdict = toId ? evaluateTrade(game, offer) : { ok: false as const, reason: '請選擇對象' }
+  const verdict = toId ? evaluateTrade(game, offer) : { ok: false as const, reason: t('請選擇對象') }
   const mine = Object.keys(game.ownership).map(Number).filter((id) => game.ownership[id]?.ownerId === me.id)
   const theirs = Object.keys(game.ownership).map(Number).filter((id) => game.ownership[id]?.ownerId === toId)
   const toggle = (list: number[], id: number, setList: (ids: number[]) => void) => {
@@ -174,34 +180,31 @@ function TradeComposer({
   }
   return (
     <Modal titleId="compose-title" onClose={onClose}>
-      <h2 id="compose-title">提案交易</h2>
+      <h2 id="compose-title">{t('提案交易')}</h2>
       <label>
-        對象
-        <select value={toId} onChange={(event) => { setToId(event.target.value); setRequestProperties([]); setRequestJailCard(false) }}>
+        {t('對象')}<select value={toId} onChange={(event) => { setToId(event.target.value); setRequestProperties([]); setRequestJailCard(false) }}>
           {others.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}
         </select>
       </label>
       <div className="trade-grid">
-        <label>我付出的現金
-          <input type="number" min={0} max={me.money} value={offerMoney} onChange={(event) => setOfferMoney(Math.max(0, Math.floor(Number(event.target.value) || 0)))} />
+        <label>{t('我付出的現金')}<input type="number" min={0} max={me.money} value={offerMoney} onChange={(event) => setOfferMoney(Math.max(0, Math.floor(Number(event.target.value) || 0)))} />
         </label>
-        <label>我想收到的現金
-          <input type="number" min={0} value={requestMoney} onChange={(event) => setRequestMoney(Math.max(0, Math.floor(Number(event.target.value) || 0)))} />
+        <label>{t('我想收到的現金')}<input type="number" min={0} value={requestMoney} onChange={(event) => setRequestMoney(Math.max(0, Math.floor(Number(event.target.value) || 0)))} />
         </label>
       </div>
-      <p>我的地產</p>
+      <p>{t('我的地產')}</p>
       <div className="chips">
         {mine.map((id) => (
           <button type="button" key={id} className={offerProperties.includes(id) ? 'is-on' : ''} onClick={() => toggle(offerProperties, id, setOfferProperties)}>
-            {spaceAt(id).shortName}
+            {t(spaceAt(id).shortName)}
           </button>
         ))}
       </div>
-      <p>對方的地產</p>
+      <p>{t('對方的地產')}</p>
       <div className="chips">
         {theirs.map((id) => (
           <button type="button" key={id} className={requestProperties.includes(id) ? 'is-on' : ''} onClick={() => toggle(requestProperties, id, setRequestProperties)}>
-            {spaceAt(id).shortName}
+            {t(spaceAt(id).shortName)}
           </button>
         ))}
       </div>
@@ -210,34 +213,35 @@ function TradeComposer({
           {me.jailCards.length > 0 && (
             <label className="trade-check">
               <input type="checkbox" checked={offerJailCard} onChange={(event) => setOfferJailCard(event.target.checked)} />
-              附上我的免獄卡
+              {t('附上我的免獄卡')}
             </label>
           )}
           {toId && playerById(game, toId).jailCards.length > 0 && (
             <label className="trade-check">
               <input type="checkbox" checked={requestJailCard} onChange={(event) => setRequestJailCard(event.target.checked)} />
-              要求對方的免獄卡
+              {t('要求對方的免獄卡')}
             </label>
           )}
         </div>
       )}
-      <p className={verdict.ok ? 'hint good-text' : 'hint'}>{verdict.ok ? '這筆交易可以提出。' : verdict.reason}</p>
+      <p className={verdict.ok ? 'hint good-text' : 'hint'}>{verdict.ok ? t('這筆交易可以提出。') : t(verdict.reason)}</p>
       <div className="action-row">
-        <button type="button" className="btn" disabled={!verdict.ok} onClick={() => onAction({ type: 'PROPOSE_TRADE', offer })}>送出</button>
-        <button type="button" className="btn ghost" onClick={onClose}>取消</button>
+        <button type="button" className="btn" disabled={!verdict.ok} onClick={() => onAction({ type: 'PROPOSE_TRADE', offer })}>{t('送出')}</button>
+        <button type="button" className="btn ghost" onClick={onClose}>{t('取消')}</button>
       </div>
     </Modal>
   )
 }
 
 export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onClose }: { title: string; body: string; confirmLabel: string; onConfirm: () => void; onClose: () => void }) {
+  const { t } = useLanguage()
   return (
     <Modal titleId="confirm-title" className="confirm-modal" onClose={onClose}>
       <h2 id="confirm-title">{title}</h2>
       <p>{body}</p>
       <div className="action-row">
         <button type="button" className="btn danger" onClick={onConfirm}>{confirmLabel}</button>
-        <button type="button" className="btn ghost" onClick={onClose}>取消</button>
+        <button type="button" className="btn ghost" onClick={onClose}>{t('取消')}</button>
       </div>
     </Modal>
   )

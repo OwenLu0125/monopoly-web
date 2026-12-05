@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
@@ -47,6 +48,7 @@ function SpaceTile({
   manager: string | null
   onSelect: (id: number, tile: HTMLButtonElement) => void
 }) {
+  const { t } = useLanguage()
   const [preview, setPreview] = useState<DOMRect | null>(null)
   const place = spaceGrid(space.id)
   function showPreview(tile: HTMLButtonElement) {
@@ -97,22 +99,22 @@ function SpaceTile({
   const isCurrent = here.some((player) => player.id === current?.id)
   const emphasis = highlight ? owner?.id === highlight ? 'owner-highlight' : 'owner-dim' : ''
   const corner = space.kind in CORNERS ? CORNERS[space.kind as keyof typeof CORNERS] : null
-  const buildingDescription = own?.buildings && (own.buildings >= 5 ? '旅館' : `${own.buildings}棟房屋`)
+  const buildingDescription = own?.buildings && (own.buildings >= 5 ? t('旅館') : t('%0棟房屋', own.buildings))
   const marks = manager && manager === owner?.id ? [
-    space.kind === 'property' && tileActionReason(game, manager, space.id, 'BUILD') === null && { symbol: '+', label: '可興建' },
-    space.kind === 'property' && tileActionReason(game, manager, space.id, 'SELL_BUILDING') === null && { symbol: '−', label: '可賣房' },
-    tileActionReason(game, manager, space.id, 'MORTGAGE') === null && { symbol: '▤', label: '可抵押' },
-    tileActionReason(game, manager, space.id, 'UNMORTGAGE') === null && { symbol: '↶', label: '可贖回' },
+    space.kind === 'property' && tileActionReason(game, manager, space.id, 'BUILD') === null && { symbol: '+', label: t('可興建') },
+    space.kind === 'property' && tileActionReason(game, manager, space.id, 'SELL_BUILDING') === null && { symbol: '−', label: t('可賣房') },
+    tileActionReason(game, manager, space.id, 'MORTGAGE') === null && { symbol: '▤', label: t('可抵押') },
+    tileActionReason(game, manager, space.id, 'UNMORTGAGE') === null && { symbol: '↶', label: t('可贖回') },
   ].filter((mark) => mark !== false) : []
   const description = [
-    space.name,
+    t(space.name),
     isOwnable(space) && formatMoney(space.price),
-    owner && `${owner.name}持有`,
-    own?.mortgaged && '抵押中',
+    owner && t('%0持有', owner.name),
+    own?.mortgaged && t('抵押中'),
     buildingDescription,
     ...marks.map(({ label }) => label),
     ...here.map((player) => player.name),
-  ].filter(Boolean).join('，')
+  ].filter(Boolean).join(t('，'))
   const badge = owner && (
     <span key={purchaseId ?? 'owner'} className={`owner-flag ${purchaseId !== undefined ? 'flag-plant' : ''}`} aria-hidden="true">
       <Emblem name={owner.token} />
@@ -144,20 +146,20 @@ function SpaceTile({
           {corner ? (
             <>
               <span className="corner-icon" aria-hidden="true"><Emblem name={space.kind} /></span>
-              <strong>{corner.label}</strong>
-              <span className="kicker">{corner.detail}</span>
+              <strong>{t(corner.label)}</strong>
+              <span className="kicker">{t(corner.detail)}</span>
             </>
           ) : (
             <>
               {!owner && <span className="tile-icon"><Emblem name={space.kind} /></span>}
-              <span className="space-name">{space.shortName}</span>
+              <span className="space-name">{t(space.shortName)}</span>
               {isOwnable(space) && !owner && <span className="space-price">{formatMoney(space.price)}</span>}
               {own && own.buildings > 0 && (
                 <span key={own.buildings} className={`buildings ${feedback?.build ? 'buildings-pop' : ''}`}>
                   {own.buildings >= 5 ? <b className="hotel-pip" /> : Array.from({ length: own.buildings }, (_, index) => <i key={index} />)}
                 </span>
               )}
-              {own?.mortgaged && <span className="mortgage-pip">抵押</span>}
+              {own?.mortgaged && <span className="mortgage-pip">{t('抵押')}</span>}
             </>
           )}
         </div>
@@ -172,7 +174,7 @@ function SpaceTile({
             left: `clamp(8px, ${preview.left + preview.width / 2 - 120}px, 100vw - 248px)`,
             ...(preview.top >= 140 ? { bottom: window.innerHeight - preview.top + 6 } : { top: preview.bottom + 6 }),
           }}>
-          <strong>{space.name}</strong>
+          <strong>{t(space.name)}</strong>
           <PropertySummary game={game} space={space} />
         </div>,
         document.body,
@@ -219,6 +221,7 @@ function BoardPiece({ player, position, slot, moving, active }: {
 }
 
 function CardDraw({ card, onClose }: { card: NonNullable<GameState['lastCard']>; onClose: () => void }) {
+  const { t } = useLanguage()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const node = dialog.current
@@ -232,9 +235,9 @@ function CardDraw({ card, onClose }: { card: NonNullable<GameState['lastCard']>;
       <div className="draw-back" aria-hidden="true"><Emblem name={card.deck} /></div>
       <div className="draw-face">
         <Emblem name={card.deck} />
-        <h2 id="draw-title">{card.deck === 'chance' ? '機會' : '命運'}</h2>
-        <p>{card.text}</p>
-        <button className="btn" type="button" onClick={onClose}>收起</button>
+        <h2 id="draw-title">{card.deck === 'chance' ? t('機會') : t('命運')}</h2>
+        <p>{t(card.text)}</p>
+        <button className="btn" type="button" onClick={onClose}>{t('收起')}</button>
       </div>
     </div>
   </dialog>
@@ -265,6 +268,7 @@ export function BoardView({
   onSelect: (id: number) => void
   onTrade: (partner: string) => void
 }) {
+  const { t } = useLanguage()
   const current = game.players[game.currentPlayerIndex]
   const humanTurn = Boolean(current && !current.isAI)
   const pending = game.pending
@@ -314,28 +318,28 @@ export function BoardView({
   const isDouble = roll && roll.dice[0] === roll.dice[1]
   const burstPlace = celebration?.space != null ? spaceGrid(celebration.space) : null
 
-  let status = '準備開始'
-  if (!current) status = '遊戲結束'
-  else if (game.phase === 'gameOver') status = '遊戲結束'
-  else if (rolling) status = '擲骰中…'
-  else if (animating && isDouble) status = '雙骰！'
-  else if (animating) status = `${mover?.name ?? current.name} 移動中`
-  else if (game.phase === 'awaitJail') status = `${current.name} 在監獄裡`
-  else if (game.phase === 'awaitRoll' && game.doublesCount > 0) status = `${current.name} 擲出雙骰，再擲一次`
-  else if (game.phase === 'awaitRoll') status = `輪到 ${current.name}`
-  else if (game.phase === 'awaitBuy') status = '要向銀行購買嗎？'
-  else if (game.phase === 'awaitAuction') status = '拍賣進行中'
-  else if (game.phase === 'awaitTax') status = '選擇所得稅'
-  else if (game.phase === 'awaitDebt') status = '現金不夠，先籌款'
-  else if (game.phase === 'awaitTrade') status = '交易提案等待回應'
+  let status = t('準備開始')
+  if (!current) status = t('遊戲結束')
+  else if (game.phase === 'gameOver') status = t('遊戲結束')
+  else if (rolling) status = t('擲骰中…')
+  else if (animating && isDouble) status = t('雙骰！')
+  else if (animating) status = t('%0 移動中', mover?.name ?? current.name)
+  else if (game.phase === 'awaitJail') status = t('%0 在監獄裡', current.name)
+  else if (game.phase === 'awaitRoll' && game.doublesCount > 0) status = t('%0 擲出雙骰，再擲一次', current.name)
+  else if (game.phase === 'awaitRoll') status = t('輪到 %0', current.name)
+  else if (game.phase === 'awaitBuy') status = t('要向銀行購買嗎？')
+  else if (game.phase === 'awaitAuction') status = t('拍賣進行中')
+  else if (game.phase === 'awaitTax') status = t('選擇所得稅')
+  else if (game.phase === 'awaitDebt') status = t('現金不夠，先籌款')
+  else if (game.phase === 'awaitTrade') status = t('交易提案等待回應')
 
   return (
     <div className={`board-frame ${isDouble && !rolling && animating ? 'double-impact' : ''}`}>
       <div className="board-tools">
         <button type="button" className="btn ghost" aria-pressed={manageMode} disabled={!manager}
-          onClick={() => setManageMode((enabled) => !enabled)}>管理地產</button>
+          onClick={() => setManageMode((enabled) => !enabled)}>{t('管理地產')}</button>
       </div>
-      <div className="board" role="group" aria-label="大富翁棋盤"
+      <div className="board" role="group" aria-label={t('大富翁棋盤')}
         onClick={(event) => { if (!(event.target as Element).closest('button, input')) onClearHighlight() }}>
         {game.players.length > 0 &&
           Array.from({ length: 40 }, (_, id) => (
@@ -345,10 +349,10 @@ export function BoardView({
           ))}
         <div className={`board-center ${!animating && (auction || buy || tax || game.phase === 'awaitJail') ? 'has-decision' : ''}`}>
           <CityArt />
-          {highlight && <button type="button" className="btn ghost clear-highlight" onClick={onClearHighlight}>清除地產醒目顯示</button>}
+          {highlight && <button type="button" className="btn ghost clear-highlight" onClick={onClearHighlight}>{t('清除地產醒目顯示')}</button>}
           <div className="table-brand">
             <span className="crest"><HatMark /></span>
-            <div className="brand">經典大富翁</div>
+            <div className="brand">{t('經典大富翁')}</div>
           </div>
           <p className="status" role="status">{status}</p>
           <Dice key={roll?.id ?? 0} dice={animating ? roll?.dice ?? game.dice : game.dice} rolling={rolling} />
@@ -356,41 +360,41 @@ export function BoardView({
           {canRoll && game.phase === 'awaitJail' && current && (
             <div className="action-row">
               <button type="button" className="btn" onClick={() => onAction({ type: 'ROLL' })}>
-                擲骰試著出獄
+                {t('擲骰試著出獄')}
               </button>
               <button type="button" className="btn ghost" disabled={current.money < 50} onClick={() => onAction({ type: 'PAY_JAIL' })}>
-                付 $50 出獄
+                {t('付 $50 出獄')}
               </button>
               <button type="button" className="btn ghost" disabled={current.jailCards.length === 0} onClick={() => onAction({ type: 'USE_JAIL_CARD' })}>
-                使用免獄卡（{current.jailCards.length}）
+                {t('使用免獄卡（%0）', current.jailCards.length)}
               </button>
             </div>
           )}
           {canRoll && game.phase === 'awaitRoll' && (
             <div className="action-row">
               <button type="button" className="btn btn-roll" onClick={() => onAction({ type: 'ROLL' })}>
-                擲骰
+                {t('擲骰')}
               </button>
-              <kbd>空白鍵</kbd>
+              <kbd>{t('空白鍵')}</kbd>
             </div>
           )}
           {!animating && buy && isOwnable(buy) && buyer && !buyer.isAI && (
             <div className="decision-card buy-card" style={{ borderTopColor: buy.kind === 'property' ? COLOR_META[buy.color].hex : undefined }}>
-              <strong>{buy.name}</strong>
+              <strong>{t(buy.name)}</strong>
               <div className="action-row">
                 <button type="button" className="btn" disabled={buyer.money < buy.price} onClick={() => onAction({ type: 'BUY' })}>
-                  購買 {formatMoney(buy.price)}
+                  {t('購買 %0', formatMoney(buy.price))}
                 </button>
                 <button type="button" className="btn ghost" onClick={() => onAction({ type: 'DECLINE_BUY' })}>
-                  放棄並拍賣
+                  {t('放棄並拍賣')}
                 </button>
               </div>
             </div>
           )}
           {!animating && auction && auctionSpace && auctionActor && (
             <div className="decision-card auction-box">
-              <strong>拍賣「{auctionSpace.name}」</strong>
-              <p>{auction.highBidderId ? `目前 ${formatMoney(auction.highBid)}` : '尚無人出價'} · 輪到 {auctionActor.name}</p>
+              <strong>{t('拍賣「%0」', t(auctionSpace.name))}</strong>
+              <p>{auction.highBidderId ? t('目前 %0', formatMoney(auction.highBid)) : t('尚無人出價')} · {t('輪到 %0', auctionActor.name)}</p>
               {!auctionActor.isAI && (
                 <div className="action-row">
                   <input
@@ -399,7 +403,7 @@ export function BoardView({
                     max={auctionActor.money}
                     value={bid}
                     onChange={(event) => setBid(Number(event.target.value))}
-                    aria-label="出價金額"
+                    aria-label={t('出價金額')}
                   />
                   <button
                     type="button"
@@ -407,27 +411,27 @@ export function BoardView({
                     disabled={!Number.isInteger(bid) || bid <= auction.highBid || bid > auctionActor.money}
                     onClick={() => onAction({ type: 'AUCTION_BID', amount: bid })}
                   >
-                    出價
+                    {t('出價')}
                   </button>
                   <button type="button" className="btn ghost" onClick={() => onAction({ type: 'AUCTION_PASS' })}>
-                    放棄
+                    {t('放棄')}
                   </button>
                 </div>
               )}
-              {auctionActor.isAI && <p className="hint">電腦考慮中…</p>}
+              {auctionActor.isAI && <p className="hint">{t('電腦考慮中…')}</p>}
             </div>
           )}
           {!animating && tax && taxpayer && !taxpayer.isAI && (
             <div className="action-row">
               <button type="button" className="btn" onClick={() => onAction({ type: 'CHOOSE_TAX', mode: 'flat' })}>
-                固定 {formatMoney(tax.flat)}
+                {t('固定 %0', formatMoney(tax.flat))}
               </button>
               <button type="button" className="btn ghost" onClick={() => onAction({ type: 'CHOOSE_TAX', mode: 'percent' })}>
                 10% {formatMoney(tax.percent)}
               </button>
             </div>
           )}
-          {current?.isAI && game.phase !== 'gameOver' && !animating && !auction && !tax && !buy && <p className="hint">電腦回合</p>}
+          {current?.isAI && game.phase !== 'gameOver' && !animating && !auction && !tax && !buy && <p className="hint">{t('電腦回合')}</p>}
         </div>
         {game.players.filter((player) => !player.bankrupt).map((player) => {
           const position = positions[player.id] ?? player.position
@@ -441,7 +445,7 @@ export function BoardView({
           </div>
         )}
       </div>
-      {celebration && game.phase !== 'gameOver' && <div className="table-toast" key={celebration.id} role="status">{celebration.label}</div>}
+      {celebration && game.phase !== 'gameOver' && <div className="table-toast" key={celebration.id} role="status">{t(celebration.label, ...(celebration.color ? [t(COLOR_META[celebration.color].label)] : []))}</div>}
       {selection && selectedSpace && isOwnable(selectedSpace) && (
         <TilePanel game={game} space={selectedSpace} anchor={selection.anchor} animating={animating}
           onAction={onAction} onTrade={onTrade} onClose={closePanel} />
